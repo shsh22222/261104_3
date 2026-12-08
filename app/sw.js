@@ -1,7 +1,7 @@
 // オフラインでも開けるように、アプリ本体をキャッシュする。
 // ファイルを追加・変更したら VERSION を上げる（tests/unit/sw.test.mjs が一覧の漏れを検出する）。
 // vendor/（公式 SDK）は、API キーを置いた人だけが使うので、最初に読んだときにキャッシュする。
-const VERSION = 'yu-v1';
+const VERSION = 'yu-v2';
 const FONT_CACHE = 'ma-fonts';
 
 const ASSETS = [
