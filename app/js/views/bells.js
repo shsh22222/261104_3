@@ -1,4 +1,4 @@
-import { h, header, ICONS, toast, closeButton, exitRitual } from '../ui.js';
+import { h, header, ICONS, toast, closeButton, exitRitual, saveFile, savedToast } from '../ui.js';
 import { go, back } from '../nav.js';
 import { planBells, buildICS } from '../lib/ics.js';
 import { INQUIRIES, BELL_ANSWERS } from '../content.js';
@@ -66,7 +66,7 @@ export function bellsView(root) {
     const first = times.slice(0, 4).map((t) => `${t.getMonth() + 1}/${t.getDate()} ${hhmm(t)}`);
     preview.textContent = `${times.length}回の鐘をつくりました。最初は ${first.join('、')} …`;
     if (window.__MA_PREVIEW) {
-      preview.textContent += ' このプレビューではファイルを保存できません。ホーム画面に追加したアプリ版でお試しください。';
+      savedToast(await saveFile('yu-bells.ics', ics), '鐘の予定を書き出しました。カレンダーで開いてください。');
       return;
     }
     const file = new File([ics], 'yu-bells.ics', { type: 'text/calendar' });

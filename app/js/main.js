@@ -5,7 +5,7 @@ import { get, settings, touchSeen } from './store.js';
 import { unlockAudio, stopSpeech, bell } from './audio.js';
 import { applyTheme } from './theme.js';
 import { TABS, currentRoute, rememberTab, setRenderHook } from './nav.js';
-import { h } from './ui.js';
+import { h, warmFiles } from './ui.js';
 import { warmAI } from './ai.js';
 import { warmVoice } from './voice.js';
 import { bathFor } from './lib/baths.js';
@@ -255,6 +255,7 @@ document.documentElement.style.setProperty('--yu-water', bathFor(new Date()).wat
 applyTheme();
 warmAI();
 warmVoice();
+warmFiles();
 render();
 maybeNoren();
 touchSeen();

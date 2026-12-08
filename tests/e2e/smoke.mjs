@@ -427,6 +427,56 @@ try {
   await shot('21-lounge');
   await ctxA.close();
 
+  // ================= preview（claude.ai の試用版。ファイルは downloads に預ける） =================
+  log('プレビュー: ファイルの持ち出し');
+  const ctxP = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'ja-JP' });
+  await ctxP.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await ctxP.addInitScript(
+    ({ state, story }) => {
+      if (!localStorage.getItem('ma.v1')) localStorage.setItem('ma.v1', state);
+      window.__MA_PREVIEW = true;
+      window.__saved = [];
+      const sample = async (input, opts = {}) => {
+        opts.onText?.({ text: story });
+        return { text: story, truncated: false };
+      };
+      sample.json = async () => {
+        throw new Error('unused');
+      };
+      const downloads = {
+        save: async ({ filename, data }) => {
+          window.__saved.push({ filename, type: typeof data });
+          if (window.__decline) throw { code: 'declined', message: 'no' };
+          return { status: 'saved' };
+        },
+      };
+      window.claude = { use: async (name) => (name === 'sample' ? sample : name === 'downloads' ? downloads : null) };
+    },
+    { state: seeded(), story: STORY },
+  );
+  P = await ctxP.newPage();
+  watch(P);
+  await P.goto(base + '#yumori');
+  await expectText('この場の Claude が、湯守を務めます');
+  await P.click('#ym-go');
+  await expectText('湯けむりの猫', 6000);
+  await P.click('#work-text');
+  await expectText('文字で書き出しました。');
+  await P.evaluate(() => (window.__decline = true));
+  await P.click('#work-text');
+  await P.waitForTimeout(300);
+  await P.evaluate(() => (window.__decline = false));
+  await P.goto(base + '#yumori');
+  await P.click('#ym-tune');
+  await P.waitForSelector('#work-play');
+  if (await P.locator('#work-midi').count()) throw new Error('プレビューに、預けられない MIDI の書き出しが出ている');
+  await P.goto(base + '#prefs');
+  await P.getByRole('button', { name: '書き出す' }).click();
+  await expectText('宿帳を書き出しました。');
+  const saved = await P.evaluate(() => window.__saved);
+  if (saved.length !== 3 || !saved[0].filename.endsWith('.txt') || saved[0].type !== 'string' || saved[2].filename !== 'yu-export.json') throw new Error('プレビューの持ち出しが不正: ' + JSON.stringify(saved));
+  await ctxP.close();
+
   // ================= key（自分の API キーで、公式 SDK） =================
   log('API キーで、公式 SDK を通して');
   const ctxK = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'ja-JP' });

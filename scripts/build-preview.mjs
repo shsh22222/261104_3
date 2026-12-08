@@ -31,7 +31,7 @@ const page = `<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ゆ</title>
 <meta name="claude:search" content="${SEARCH}">
 <meta name="claude:viewport-fit-sides" content="cover">

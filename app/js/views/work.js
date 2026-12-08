@@ -1,7 +1,7 @@
 // #work-<id> 作品。読む（縦書き）、聴く（声・旋律）、続きを頼む、持ち出す。
 // 源泉表示: どの湯の花から湧いたかを、いつも作品の下に。湧いたのはあなた、仕立てたのは湯守。
 
-import { h, ICONS, toast, chip, copyText, download, shareText } from '../ui.js';
+import { h, ICONS, toast, chip, copyText, saveFile, savedToast, canSaveFile, shareText } from '../ui.js';
 import { go } from '../nav.js';
 import { get, settings, setSetting, updateWork, removeWork } from '../store.js';
 import { playScore } from '../music.js';
@@ -18,7 +18,6 @@ const VIA = {
   paste: 'Claude のアプリ（貼り付け）',
   local: '湯の花の旋律（端末の中で）',
 };
-const NO_FILE = window.__MA_PREVIEW ? 'このプレビューでは、ファイルに書き出せません。「分ける」で写せます。' : '書き出せませんでした。';
 const KIND_LABEL = { story: '掌編', poem: '詩', song: '歌', tune: '湯の花の旋律' };
 
 function safeName(s) {
@@ -230,19 +229,18 @@ export function workView(root, id) {
     { class: 'work-out' },
     h('button', { class: 'btn btn-small btn-quiet', id: 'work-share', onclick: () => shareText({ title: w.title, text }) }, '分ける'),
     isScore
-      ? h(
-          'button',
-          {
-            class: 'btn btn-small btn-quiet',
-            id: 'work-midi',
-            onclick: () => {
-              const ok = download(`${safeName(w.title)}.mid`, new Blob([scoreToMidi(w.score)], { type: 'audio/midi' }));
-              toast(ok ? 'MIDIファイルを書き出しました。音楽ソフトで開けます。' : NO_FILE);
+      ? canSaveFile('x.mid')
+        ? h(
+            'button',
+            {
+              class: 'btn btn-small btn-quiet',
+              id: 'work-midi',
+              onclick: async () => savedToast(await saveFile(`${safeName(w.title)}.mid`, new Blob([scoreToMidi(w.score)], { type: 'audio/midi' })), 'MIDIファイルを書き出しました。音楽ソフトで開けます。'),
             },
-          },
-          'MIDIで持ち出す',
-        )
-      : h('button', { class: 'btn btn-small btn-quiet', onclick: () => download(`${safeName(w.title)}.txt`, new Blob([text], { type: 'text/plain;charset=utf-8' })) || toast(NO_FILE) }, '文字で持ち出す'),
+            'MIDIで持ち出す',
+          )
+        : null
+      : h('button', { class: 'btn btn-small btn-quiet', id: 'work-text', onclick: async () => savedToast(await saveFile(`${safeName(w.title)}.txt`, text), '文字で書き出しました。') }, '文字で持ち出す'),
     h(
       'button',
       {

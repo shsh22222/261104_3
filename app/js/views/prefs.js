@@ -1,6 +1,6 @@
 // #prefs 帳場。宿のしつらえと、湯守・番頭（AI）の置き方。
 
-import { h, header, ICONS, toast, download } from '../ui.js';
+import { h, header, ICONS, toast, saveFile, savedToast } from '../ui.js';
 import { go } from '../nav.js';
 import { settings, setSetting, exportJSON, resetAll, getKey, setKey } from '../store.js';
 import { bell, canSpeak, speak, unlockAudio } from '../audio.js';
@@ -212,11 +212,11 @@ export function prefsView(root) {
           'button',
           {
             class: 'btn btn-quiet',
-            onclick: () => {
+            onclick: async () => {
               const json = exportJSON();
               exportOut.textContent = json;
               exportOut.hidden = false;
-              download('yu-export.json', new Blob([json], { type: 'application/json' }));
+              savedToast(await saveFile('yu-export.json', json), '宿帳を書き出しました。');
             },
           },
           '書き出す',

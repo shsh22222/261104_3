@@ -104,20 +104,78 @@ export async function copyText(text, fallbackEl) {
   }
 }
 
-/** ファイルとして持ち出す（端末に保存）。 */
-export function download(name, blob) {
-  if (window.__MA_PREVIEW) return false; // claude.ai のプレビューでは、ファイルの書き出しが許されていない
+// ---- ファイルとして持ち出す ----
+// PWA ではブラウザのダウンロード。claude.ai のプレビューでは、ページから直接は落とせないので、
+// その場の downloads（見る人が確かめてから保存）に頼む。預けられる拡張子は決まっている。
+const HOST_OK = ['txt', 'json', 'ics'];
+let hostFiles = null;
+let hostFilesAsked = false;
+
+function hostUse(name) {
   try {
+    if (typeof window.claude?.use === 'function') return Promise.resolve(window.claude.use(name)).catch(() => null);
+  } catch {
+    /* noop */
+  }
+  return Promise.resolve(null);
+}
+
+/** プレビューの保存口を、早めにつないでおく（クリックの中ですぐ呼べるように）。 */
+export function warmFiles() {
+  if (!window.__MA_PREVIEW || hostFilesAsked) return;
+  hostFilesAsked = true;
+  hostUse('downloads').then((d) => (hostFiles = d && typeof d.save === 'function' ? d : null));
+}
+
+const extOf = (name) => (String(name).match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+
+/** この拡張子のファイルを、ここで持ち出せるか。プレビューで .mid などは出せない。 */
+export function canSaveFile(name) {
+  return !window.__MA_PREVIEW || HOST_OK.includes(extOf(name));
+}
+
+/**
+ * ファイルとして持ち出す。クリックの中から呼ぶこと。
+ * @returns {Promise<'saved'|'declined'|'busy'|'elsewhere'|'unavailable'>}
+ */
+export async function saveFile(name, data) {
+  if (window.__MA_PREVIEW) {
+    if (!hostFiles || !canSaveFile(name)) return 'unavailable';
+    try {
+      await hostFiles.save({ filename: name, data });
+      return 'saved';
+    } catch (e) {
+      const code = e?.code;
+      if (code === 'declined') return 'declined';
+      if (code === 'rate_limited') return 'busy';
+      if (code === 'host_unavailable') return 'elsewhere';
+      return 'unavailable';
+    }
+  }
+  try {
+    const blob = data instanceof Blob ? data : new Blob([data]);
     const url = URL.createObjectURL(blob);
     const a = h('a', { href: url, download: name });
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    return true;
+    return 'saved';
   } catch {
-    return false;
+    return 'unavailable';
   }
+}
+
+/** 持ち出した結果を、ひとことで知らせる。 */
+export function savedToast(result, savedMsg = '書き出しました。') {
+  const msg = {
+    saved: savedMsg,
+    declined: null,
+    busy: '少し待ってから、もう一度どうぞ。',
+    elsewhere: 'このアプリの中では保存できません。ブラウザかパソコンで開くと保存できます。',
+    unavailable: window.__MA_PREVIEW ? 'このプレビューでは、ファイルに書き出せません。' : '書き出せませんでした。',
+  }[result];
+  if (msg) toast(msg);
 }
 
 /** 共有シート（なければコピー）。 */
