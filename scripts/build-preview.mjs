@@ -23,7 +23,7 @@ const js = execFileSync('npx', ['--yes', 'esbuild@0.24.2', `${ROOT}/app/js/main.
 // アーティファクトの外枠が上下の安全領域を確保するので、本体側の上下余白は0にする
 const previewCss = `\n/* preview */\n:root{--view-safe-top:0px;--view-safe-bottom:0px}\n`;
 
-const page = `<title>間 MA</title>
+const page = `<title>ゆ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 ${fonts ? `<link rel="stylesheet" href="${fonts}">` : ''}
 <style>

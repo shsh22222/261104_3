@@ -31,7 +31,7 @@ export function bellReflection(samples, now = Date.now()) {
 export function skyView(root) {
   const s = settings();
   const fade = s.fadeDays;
-  root.append(header('夜空', `在った瞬間が、星になります。星は${fade}日かけて消えていきます。`, h('button', { class: 'icon-btn', 'aria-label': '日常に戻る', onclick: () => go('daily'), svg: ICONS.close })));
+  root.append(header('夜空', `在った瞬間が、星になります。星は${fade}日かけて消えていきます。`, h('button', { class: 'icon-btn', 'aria-label': '宿の暮らしに戻る', onclick: () => go('daily'), svg: ICONS.close })));
 
   const now = Date.now();
   const moments = get().moments.filter((m) => starAlpha(m.t, now, fade) > 0);

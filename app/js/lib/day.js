@@ -53,3 +53,36 @@ export function skyTone(date = new Date()) {
   if (h >= 16 && h < 19) return { name: '夕暮れ', glow: 'rgba(226, 138, 88, 0.26)' };
   return { name: '夜', glow: 'rgba(96, 112, 206, 0.22)' };
 }
+
+/**
+ * 脱衣所の預かりものが戻る時刻。
+ * after: 湯上がり（30分後） / tonight: 今夜20時（過ぎていれば3時間後） / morning: 明日の朝7時
+ */
+export function dueTime(when, now = new Date()) {
+  const t = now.getTime();
+  if (when === 'after') return t + 30 * 60000;
+  if (when === 'tonight') {
+    const d = new Date(now);
+    d.setHours(20, 0, 0, 0);
+    return d.getTime() > t + 30 * 60000 ? d.getTime() : t + 3 * 3600000;
+  }
+  const d = new Date(now);
+  d.setDate(d.getDate() + 1);
+  d.setHours(7, 0, 0, 0);
+  return d.getTime();
+}
+
+/** 季節（湯の花に添える）。 */
+export function seasonWord(date = new Date()) {
+  const m = date.getMonth() + 1;
+  if (m >= 3 && m <= 5) return '春';
+  if (m >= 6 && m <= 8) return '夏';
+  if (m >= 9 && m <= 11) return '秋';
+  return '冬';
+}
+
+/** 「12月8日 20:00」 */
+export function mdhm(t) {
+  const d = new Date(t);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${hhmm(d)}`;
+}

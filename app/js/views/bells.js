@@ -27,7 +27,7 @@ function timeToMin(v, fallback) {
 /** #bells ランダムな鐘の設定。 */
 export function bellsView(root) {
   root.append(
-    header('ランダムな鐘', '予測できない時刻の鐘が、そのときの心の居場所を照らします。', h('button', { class: 'icon-btn', 'aria-label': '日常に戻る', onclick: () => go('daily'), svg: ICONS.close })),
+    header('ランダムな鐘', '予測できない時刻の鐘が、そのときの心の居場所を照らします。', h('button', { class: 'icon-btn', 'aria-label': '宿の暮らしに戻る', onclick: () => go('daily'), svg: ICONS.close })),
   );
 
   const preview = h('p', { class: 'fine' });
@@ -69,17 +69,17 @@ export function bellsView(root) {
       preview.textContent += ' このプレビューではファイルを保存できません。ホーム画面に追加したアプリ版でお試しください。';
       return;
     }
-    const file = new File([ics], 'ma-bells.ics', { type: 'text/calendar' });
+    const file = new File([ics], 'yu-bells.ics', { type: 'text/calendar' });
     try {
       if (navigator.canShare?.({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
-        await navigator.share({ files: [file], title: '間 鐘' });
+        await navigator.share({ files: [file], title: 'ゆ 鐘' });
         return;
       }
     } catch {
       /* 共有をやめた場合などはダウンロードへ */
     }
     const url = URL.createObjectURL(file);
-    const a = h('a', { href: url, download: 'ma-bells.ics' });
+    const a = h('a', { href: url, download: 'yu-bells.ics' });
     document.body.append(a);
     a.click();
     a.remove();
@@ -100,7 +100,7 @@ export function bellsView(root) {
         h(
           'ul',
           null,
-          h('li', null, 'iPhone: ファイルを開くと「すべてを追加」が表示されます。先にカレンダーアプリで「間」という専用カレンダーを作っておくと、あとでまとめて消せます。'),
+          h('li', null, 'iPhone: ファイルを開くと「すべてを追加」が表示されます。先にカレンダーアプリで「ゆ」という専用カレンダーを作っておくと、あとでまとめて消せます。'),
           h('li', null, 'Android: Googleカレンダーのアプリは直接取り込めないことがあります。その場合はパソコンのGoogleカレンダーの「インポート」から取り込みます。'),
           h('li', null, '鐘が鳴ったら、予定の中のリンクから「鐘に応える」画面を開けます。'),
         ),
