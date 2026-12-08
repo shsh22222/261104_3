@@ -40,5 +40,5 @@ export function start(port = PORT) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  start().then(() => console.log(`間 MA → http://localhost:${PORT}/`));
+  start().then(() => console.log(`ゆ → http://localhost:${PORT}/`));
 }

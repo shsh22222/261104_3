@@ -1,4 +1,4 @@
-import { h, header, ICONS, toast, closeButton, exitRitual } from '../ui.js';
+import { h, header, ICONS, toast, closeButton, exitRitual, saveFile, savedToast } from '../ui.js';
 import { go, back } from '../nav.js';
 import { planBells, buildICS } from '../lib/ics.js';
 import { INQUIRIES, BELL_ANSWERS } from '../content.js';
@@ -27,7 +27,7 @@ function timeToMin(v, fallback) {
 /** #bells ランダムな鐘の設定。 */
 export function bellsView(root) {
   root.append(
-    header('ランダムな鐘', '予測できない時刻の鐘が、そのときの心の居場所を照らします。', h('button', { class: 'icon-btn', 'aria-label': '日常に戻る', onclick: () => go('daily'), svg: ICONS.close })),
+    header('ランダムな鐘', '予測できない時刻の鐘が、そのときの心の居場所を照らします。', h('button', { class: 'icon-btn', 'aria-label': '宿の暮らしに戻る', onclick: () => go('daily'), svg: ICONS.close })),
   );
 
   const preview = h('p', { class: 'fine' });
@@ -66,20 +66,20 @@ export function bellsView(root) {
     const first = times.slice(0, 4).map((t) => `${t.getMonth() + 1}/${t.getDate()} ${hhmm(t)}`);
     preview.textContent = `${times.length}回の鐘をつくりました。最初は ${first.join('、')} …`;
     if (window.__MA_PREVIEW) {
-      preview.textContent += ' このプレビューではファイルを保存できません。ホーム画面に追加したアプリ版でお試しください。';
+      savedToast(await saveFile('yu-bells.ics', ics), '鐘の予定を書き出しました。カレンダーで開いてください。');
       return;
     }
-    const file = new File([ics], 'ma-bells.ics', { type: 'text/calendar' });
+    const file = new File([ics], 'yu-bells.ics', { type: 'text/calendar' });
     try {
       if (navigator.canShare?.({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
-        await navigator.share({ files: [file], title: '間 鐘' });
+        await navigator.share({ files: [file], title: 'ゆ 鐘' });
         return;
       }
     } catch {
       /* 共有をやめた場合などはダウンロードへ */
     }
     const url = URL.createObjectURL(file);
-    const a = h('a', { href: url, download: 'ma-bells.ics' });
+    const a = h('a', { href: url, download: 'yu-bells.ics' });
     document.body.append(a);
     a.click();
     a.remove();
@@ -100,7 +100,7 @@ export function bellsView(root) {
         h(
           'ul',
           null,
-          h('li', null, 'iPhone: ファイルを開くと「すべてを追加」が表示されます。先にカレンダーアプリで「間」という専用カレンダーを作っておくと、あとでまとめて消せます。'),
+          h('li', null, 'iPhone: ファイルを開くと「すべてを追加」が表示されます。先にカレンダーアプリで「ゆ」という専用カレンダーを作っておくと、あとでまとめて消せます。'),
           h('li', null, 'Android: Googleカレンダーのアプリは直接取り込めないことがあります。その場合はパソコンのGoogleカレンダーの「インポート」から取り込みます。'),
           h('li', null, '鐘が鳴ったら、予定の中のリンクから「鐘に応える」画面を開けます。'),
         ),

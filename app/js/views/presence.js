@@ -1,5 +1,5 @@
-// 「指を置く」── このアプリで唯一の、何もしないための操作。
-// 指を置いているあいだだけ、周りが消え、円が呼吸し、言葉が一つずつ現れる。
+// 「指を置く」── このアプリで唯一の、何もしないための操作。湯に浸かること。
+// 指を置いているあいだだけ、周りが消え、湯が足もとから満ち、言葉が一つずつ現れる。
 
 import { h } from '../ui.js';
 import { breathLoop } from './breath.js';
@@ -56,6 +56,7 @@ export function attachHold(btn, { figure, line, onEnter, onRelease, onTap } = {}
     entered = true;
     document.body.classList.add('holding');
     figure.el.classList.remove('resting');
+    figure.water?.(0.88, 18);
     bell('soft');
     haptic(20);
     stopBreath = breathLoop({
@@ -81,6 +82,7 @@ export function attachHold(btn, { figure, line, onEnter, onRelease, onTap } = {}
     lineTimers = [];
     document.body.classList.remove('holding');
     figure.phase(null);
+    figure.water?.(0, 4);
     restTimer = setTimeout(() => {
       figure.light(entryRegions(settings().bodyEntry));
       figure.el.classList.add('resting');
@@ -139,12 +141,12 @@ export function attachHold(btn, { figure, line, onEnter, onRelease, onTap } = {}
   };
 }
 
-/** 指を離したあとの最後のカット。「目を上げて」と、具体的な知覚を一つ。 */
+/** 指を離したあとの最後のカット。湯上がりは、外の風にあたる。具体的な知覚を一つ。 */
 export function showOutward({ ms = 9000 } = {}) {
   const el = h(
     'div',
     { class: 'outward', role: 'status' },
-    h('p', { class: 'outward-title' }, '目を上げて。'),
+    h('p', { class: 'outward-title' }, '湯上がりです。'),
     h('p', { class: 'outward-line' }, pickOutward()),
   );
   const close = () => {
@@ -156,6 +158,43 @@ export function showOutward({ ms = 9000 } = {}) {
   requestAnimationFrame(() => el.classList.add('show'));
   const t = setTimeout(close, ms);
   return () => {
+    clearTimeout(t);
+    el.remove();
+  };
+}
+
+/**
+ * 湯船から上がったあと、ひとこと尋ねる。「何か、立ちのぼってきましたか。」
+ * すくうなら湯けむりへ。そうでなければ、湯上がり（外へ）。
+ */
+export function showRise({ onScoop, onRest, ms = 20000 } = {}) {
+  let closed = false;
+  const close = (fn) => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(t);
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 700);
+    fn?.();
+  };
+  const el = h(
+    'div',
+    { class: 'rise', role: 'dialog', 'aria-label': '湯けむり' },
+    h('div', { class: 'rise-steam', 'aria-hidden': 'true' }, h('span'), h('span'), h('span')),
+    h('p', { class: 'rise-title' }, '何か、立ちのぼってきましたか。'),
+    h('p', { class: 'rise-note' }, '浮かんだ景色、言葉、色、ふしぎな思いつき。断片のままで。'),
+    h(
+      'div',
+      { class: 'rise-actions' },
+      h('button', { class: 'btn btn-primary', id: 'rise-scoop', onclick: () => close(onScoop) }, 'すくう'),
+      h('button', { class: 'btn btn-quiet', id: 'rise-rest', onclick: () => close(onRest) }, 'ただ、いい湯だった'),
+    ),
+  );
+  document.body.append(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  const t = setTimeout(() => close(onRest), ms);
+  return () => {
+    closed = true;
     clearTimeout(t);
     el.remove();
   };

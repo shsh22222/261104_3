@@ -5,7 +5,7 @@ import { settings } from './store.js';
 
 let ctx = null;
 
-function getCtx() {
+export function getCtx() {
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;

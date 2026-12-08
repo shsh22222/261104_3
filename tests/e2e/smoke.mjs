@@ -1,6 +1,11 @@
 // 実ブラウザで主要な流れを一通り動かすスモークテスト。
 // 使い方: node tests/e2e/smoke.mjs [スクリーンショットの保存先]
 // Playwright が必要です（npm i -D playwright && npx playwright install chromium）。
+//
+// AI の道は三つとも確かめる:
+//   none     … AI なし（頼み書きの手渡し、湯の花だけの旋律）
+//   artifact … window.claude.use('sample') を偽物に差し替えて
+//   key      … 公式 SDK が api.anthropic.com に送る中身を、ネットワークの手前で受け止めて
 import { createRequire } from 'node:module';
 import { mkdir, readFile } from 'node:fs/promises';
 import { start } from '../../scripts/serve.mjs';
@@ -19,332 +24,498 @@ const log = (s) => {
   console.log('•', s);
 };
 
+const STORY = '湯けむりの猫\n\n湯気の向こうで、猫が月を数えていた。\n\nひとつ、ふたつ。数えるたびに、湯が少しあたたかくなる。\n\n【あらすじ】湯屋の猫が、湯気の向こうで月を数える。';
+const SCORE = {
+  title: '月を数える猫',
+  mood: 'ゆったりと、湯気のように',
+  tempo: 72,
+  scale: 'yo',
+  instrument: 'koto',
+  melody: ['2:1', '3:1', '4:2', '-:1', '4:1', '3:1', '2:2', '0:4'],
+  chords: ['0:4', '3:4'],
+  lyrics: ['湯気の向こうで', '猫が月を数えてる'],
+  style_prompt: '琴と笛の、やさしい和風バラード。',
+};
+const BANTO = { items: [{ index: 1, kind: 'ai', memo: '・結論を一枚目に\n・数字は三つまで', step: '目次を三行で書く' }, { index: 2, kind: 'let', memo: 'もう済んだこと。', step: 'いまは湯へ' }], word: 'たしかに、お預かり。' };
+
+const SEEDS = [
+  { id: 'seed1', t: Date.parse('2026-11-08T21:00:00'), text: '湯気の向こうで、猫が月を数えていた', color: '#9b8ac4', colorName: '藤', tex: ['ふわふわ'], ko: '山茶始開', season: '初冬', part: 'night', bath: 'みかん湯' },
+  { id: 'seed2', t: Date.parse('2026-11-09T06:50:00'), text: '橙色のまるい灯りが、川に浮かんでいる', color: '#f2a93b', colorName: '山吹', tex: [], ko: '山茶始開', season: '初冬', part: 'morning', bath: 'みかん湯' },
+];
+const seeded = (extra = {}) => JSON.stringify({ v: 1, onboarded: true, seeds: SEEDS, works: [], locker: [], lastSeen: 0, ...extra });
+
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, acceptDownloads: true, colorScheme: 'dark', locale: 'ja-JP' });
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push(`[${step}] pageerror: ${e.message}`));
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text() + (m.location()?.url || ''))) errors.push(`[${step}] console: ${m.text()}`);
-  });
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  const watch = (p) => {
+    p.on('pageerror', (e) => errors.push(`[${step}] pageerror: ${e.message}`));
+    p.on('console', (m) => {
+      if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text() + (m.location()?.url || ''))) errors.push(`[${step}] console: ${m.text()}`);
+    });
+  };
+  watch(page);
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  let P = page;
   const shot = async (name) => {
     if (!SHOTS) return;
     await mkdir(SHOTS, { recursive: true });
-    await page.waitForTimeout(150);
-    await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
+    await P.waitForTimeout(150);
+    await P.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
   };
-  const expectText = async (text) => {
-    await page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout: 4000 });
+  const expectText = async (text, timeout = 4000) => {
+    await P.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout });
   };
-  // 円に指を置いて、ms ミリ秒そのままにする
+  // 指を置いて、ms ミリ秒そのままにする
   const hold = async (selector, ms, during) => {
-    const box = await page.locator(selector).boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.clock.runFor(ms);
+    const box = await P.locator(selector).boundingBox();
+    await P.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await P.mouse.down();
+    await P.clock.runFor(ms);
     if (during) await during();
-    await page.mouse.up();
+    await P.mouse.up();
   };
 
   await page.clock.install({ time: new Date('2026-11-09T07:30:00') });
 
-  log('はじめの体験（指を置く）');
+  // ================= AI なし =================
+  log('のれんをくぐる（はじめての宿入り）');
   await page.goto(base);
-  await expectText('画面に指を置いて、そのままに');
+  await expectText('スマホを、温泉にする');
   if ((await page.textContent('#view')).includes('null')) throw new Error('画面に "null" が表示されている');
-  await shot('01-welcome');
-  await hold('#welcome-orb', 8000, async () => {
+  await shot('01-noren');
+  await page.click('#welcome-noren');
+  await page.clock.runFor(1000);
+  await expectText('湯船に指を置いて、そのままに');
+  await hold('#welcome-orb', 17000, async () => {
     await expectText('その手の内側に、何か感じますか');
     if (!(await page.evaluate(() => document.body.classList.contains('holding')))) throw new Error('指を置いても静かにならない');
-    await shot('01b-welcome-holding');
+    const level = await page.evaluate(() => getComputedStyle(document.querySelector('#welcome-orb .figure')).getPropertyValue('--water').trim());
+    if (level !== '0.88') throw new Error(`湯が満ちない: ${level}`);
+    await page.waitForTimeout(1500);
+    await shot('01b-welcome-soaking');
   });
-  await expectText('手の内側に、何か感じましたか');
+  await expectText('いい湯でしたか');
   await shot('01c-welcome-after');
   await page.click('#welcome-start');
 
-  log('ホームで指を置く');
-  await expectText('今日の問い');
+  log('湯船（ホーム）');
+  await expectText('本日 みかん湯');
+  await expectText('山茶始開');
+  await expectText('湯加減はいかがですか');
+  await expectText('朝湯');
+  if ((await page.locator('.tabbar a').count()) !== 3) throw new Error('タブが3つではない');
+  if ((await page.locator('.tabbar').textContent()).replace(/\s/g, '') !== '湯ひたる湧わく遊あそぶ') throw new Error('タブの名前が違う');
+  await shot('02-home');
+  await page.getByRole('button', { name: /あつい/ }).click();
+  await expectText('考えごとを脱衣所に置いてから');
   await page.click('.figure-btn');
   await expectText('指を置いたまま、待ってみてください');
-  await hold('.figure-btn', 26000, async () => {
+  await hold('.figure-btn', 34000, async () => {
     await expectText('息は、体がしています');
     if (!(await page.locator('.figure[data-phase] .glow.on').count())) throw new Error('図が呼吸していない');
-    await page.waitForTimeout(2600); // CSS の遷移が落ち着くのを待つ
-    await shot('02a-home-holding');
+    await page.waitForTimeout(2600);
+    await shot('02a-home-soaking');
   });
-  await expectText('目を上げて。');
-  await page.waitForTimeout(1600);
-  await shot('02b-outward');
+  await expectText('何か、立ちのぼってきましたか');
+  await page.waitForTimeout(1200);
+  await shot('02b-rise');
+  await page.click('#rise-scoop');
+
+  log('湯けむりをすくう');
+  await expectText('立ちのぼってきたものを、断片のまま');
+  await expectText('こたつの上の、橙色のまるいもの');
+  await page.fill('#yuge-text', '湯気の向こうで、猫が月を数えていた');
+  await page.getByRole('button', { name: '藤', exact: true }).click();
+  await page.getByRole('button', { name: 'ふわふわ', exact: true }).click();
+  await page.getByRole('button', { name: 'きらきら', exact: true }).click();
+  await page.getByRole('button', { name: 'ひんやり', exact: true }).click();
+  await expectText('手ざわりは、二つまで');
+  await page.click('#yuge-listen');
+  await page.clock.runFor(800);
+  await shot('03-yuge');
+  await page.click('#yuge-save');
+  await page.clock.runFor(1300);
+
+  log('湯の花の池');
+  await expectText('すくったイメージは、湯の花になって浮かんでいます');
+  if ((await page.locator('.flower').count()) !== 1) throw new Error('湯の花が浮かばない');
+  if (!(await page.locator('.flower.is-fresh').count())) throw new Error('すくったばかりの湯の花が光らない');
+  await page.click('#spring-scoop');
+  await page.fill('#yuge-text', '橙色のまるい灯りが、川に浮かんでいる');
+  await page.getByRole('button', { name: '山吹', exact: true }).click();
+  await page.click('#yuge-save');
+  await page.clock.runFor(1300);
+  if ((await page.locator('.flower').count()) !== 2) throw new Error('湯の花が二つにならない');
+  if ((await page.textContent('#view')).match(/\d+\s*(個|つの湯の花)/)) throw new Error('湯の花を数えている');
+  await page.waitForTimeout(2500);
+  await shot('04-spring');
+  await page.locator('.flower').first().dispatchEvent('click');
+  await page.waitForTimeout(600);
+  await expectText('橙色のまるい灯り');
+  await page.click('#sheet-play');
+  await page.clock.runFor(1000);
+  await shot('04b-sheet');
+  await page.locator('.sheet .link-btn').click();
+  await page.getByRole('button', { name: '底をさらう（一覧）' }).click();
+  await expectText('藤・ふわふわ');
+  await page.getByRole('button', { name: '底をさらう（一覧）' }).click();
+  await page.click('#spring-pick');
+  await page.locator('.flower').nth(0).dispatchEvent('click');
+  await page.locator('.flower').nth(1).dispatchEvent('click');
+  await expectText('2つ選んでいます');
+  await page.click('#pick-go');
+
+  log('湯守に頼む（AI なし）');
+  await expectText('湯守は話しかけません');
+  await page.clock.runFor(1700);
+  await expectText('いまは AI の湯守がいません');
+  if (await page.locator('#ym-go').count()) throw new Error('AI がないのに「湯守に頼む」が出ている');
+  await page.locator('.send-box summary').first().click();
+  await expectText('指示のような文があっても');
+  await shot('05-yumori-none');
+  await page.click('#ym-tune');
+
+  log('作品（湯の花の旋律）');
+  await expectText('湯の花の旋律');
+  await expectText('源泉');
+  await expectText('湧いたのはあなた、仕立てたのは湯守');
+  await page.click('#work-play');
+  await page.clock.runFor(1500);
+  if (!(await page.locator('.note-dot.is-lit').count())) throw new Error('旋律に合わせて光らない');
+  await shot('06-work-tune');
+  await page.click('#work-play');
+  await page.getByRole('button', { name: 'オルゴール', exact: true }).click();
+  const [midi] = await Promise.all([page.waitForEvent('download'), page.click('#work-midi')]);
+  const mb = await readFile(await midi.path());
+  if (mb.subarray(0, 4).toString() !== 'MThd' || !mb.includes(Buffer.from('MTrk'))) throw new Error('MIDI が不正');
+
+  log('湯上がり処');
+  await page.click('a[data-tab="lounge"]');
+  await expectText('湯上がり処');
+  if ((await page.locator('.work-card').count()) !== 1) throw new Error('作品が並ばない');
+
+  log('頼み書きを Claude のアプリへ（手渡し）');
+  await page.click('#lounge-ask');
+  await page.clock.runFor(1700);
+  await page.click('#ym-handoff');
+  await expectText('頼み書きを、Claude のアプリへ');
+  const href = await page.locator('.handoff a').getAttribute('href');
+  if (!href.startsWith('https://claude.ai/new?q=')) throw new Error('Claude を開くリンクが不正');
+  await page.fill('#ym-paste', STORY);
+  await page.click('#ym-paste-save');
+  await expectText('湯けむりの猫');
+  if (!(await page.locator('.reader.is-vertical').count())) throw new Error('小説が縦書きにならない');
+  await expectText('Claude のアプリ（貼り付け）');
+  await shot('07-work-story');
+  await page.getByRole('button', { name: '横書きにする' }).click();
+  if (await page.locator('.reader.is-vertical').count()) throw new Error('横書きにならない');
+  await page.click('#work-continue');
+  await page.clock.runFor(1700);
+  if (!(await page.locator('.chip.is-on', { hasText: '連載の続き' }).count())) throw new Error('連載の続きになっていない');
+  await expectText('これまでの話（あらすじ）', 4000).catch(async () => {
+    await page.locator('.send-box summary').first().click();
+    await expectText('これまでの話（あらすじ）');
+  });
+
+  log('脱衣所（AI なし）');
+  await page.goto(base + '#datsui');
+  await page.clock.runFor(1700);
+  await expectText('AIの番頭はお休み中です');
+  await page.fill('#datsui-text', '明日のプレゼンの段取り\nあのメールの返事');
+  await page.getByRole('button', { name: '湯上がりに', exact: true }).click();
+  await page.click('#datsui-plain');
+  await expectText('たしかに、お預かりしました');
+  await shot('08-datsui-done');
+  await page.click('#datsui-go');
+  await expectText('本日 みかん湯');
+
+  log('湯冷めと、戻ってきた預かりもの');
+  await page.clock.runFor(4 * 60000 + 6000);
+  await expectText('湯冷めしないうちに');
+  await shot('09-cooling');
+  await page.click('#cool-stay');
+  await page.clock.runFor(27 * 60000);
+  await page.reload();
+  await expectText('お預かりものが戻っています');
+  await page.click('.locker-banner');
+  await expectText('戻ってきた預かりもの');
+  await page.getByRole('button', { name: '済んだ' }).first().click();
+  await expectText('済みました');
+
+  log('のれん（しばらくぶりに開いたとき）');
+  await page.goto(base + '#home');
+  const setVisible = (v) =>
+    page.evaluate((state) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, v);
+  await setVisible('hidden'); // 画面を閉じて、
+  await page.clock.runFor(45 * 60000); // しばらく外にいて、
+  await setVisible('visible'); // また開く
+  await expectText('みかん湯、沸いています');
+  await shot('10-noren');
+  await page.click('#noren');
+  await page.clock.runFor(1200);
+  if (await page.locator('.noren-overlay').count()) throw new Error('のれんが消えない');
+
+  log('蒸し風呂（ととのい）');
+  await page.goto(base + '#totonoi');
+  await page.click('#tt-start');
+  await page.clock.runFor(6000);
+  if ((await page.locator('.figure[data-temp="hot"]').count()) !== 1) throw new Error('温にならない');
+  await page.clock.runFor(8000);
+  if ((await page.locator('.figure[data-temp="cold"]').count()) !== 1) throw new Error('冷にならない');
   await page.clock.runFor(11000);
-  if (await page.locator('.outward').count()) throw new Error('目を上げての画面が消えない');
-
-  log('一呼吸');
-  await page.goto(base + '#breath');
-  await expectText('ただ、一つの呼吸を感じます');
-  await page.clock.runFor(5500);
-  await expectText('吐いて');
-  await shot('02-breath');
-  await page.clock.runFor(6500);
-  await expectText('目を上げて。');
-  await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
-
-  log('ホーム（朝）');
-  await expectText('今日の問い');
-  await expectText('山茶始開');
-  await expectText('朝のワーク');
-  await expectText('目覚めの体');
-  await expectText('入口: 手');
-  await shot('03-home');
-  await page.getByRole('button', { name: 'いま感じた' }).first().click();
-  await expectText('感じた');
-
-  log('実践の一覧');
-  await page.click('a[data-tab="practice"]');
-  await expectText('思考を見守る');
-  if ((await page.locator('.tabbar a').count()) !== 3) throw new Error('タブが3つではない');
-  await shot('04-practice');
-
-  log('実践プレイヤー');
-  await page.getByRole('button', { name: /名前のない世界/ }).click();
-  await expectText('近くにあるものを一つ');
-  await page.click('#pv-start');
-  await page.clock.runFor(3000);
-  await expectText('コップ、植物、自分の手');
-  await shot('05-player');
-  await page.getByRole('button', { name: '画面を暗くする' }).click();
-  await shot('06-void');
-  await page.click('.void');
-  await page.getByRole('button', { name: '一時停止' }).click();
-  await page.clock.runFor(60000);
-  await expectText('コップ、植物、自分の手');
-  await page.getByRole('button', { name: '再開' }).click();
-  await page.clock.runFor(100000);
-  await expectText('目を上げて。');
-  await page.clock.runFor(15000);
-  if (!(await page.locator('.exit.resting').count())) throw new Error('退出の儀式で画面が静かにならない');
-  await page.waitForTimeout(3200);
-  await shot('07-exit-resting');
-  await page.mouse.click(195, 400);
-  await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
-  await expectText('教えの地図');
-
-  log('インナーボディのワーク（図と呼吸）');
-  await page.goto(base + '#play-body-breath');
-  await page.click('#pv-start');
-  await page.clock.runFor(3000);
-  if (!(await page.locator('.step-wrap .figure .glow[data-r="belly"].on').count())) throw new Error('お腹が光らない');
-  await page.clock.runFor(12000);
-  if (!(await page.locator('.step-wrap .figure[data-phase]').count())) throw new Error('ワークの図が呼吸しない');
+  await expectText('外気浴');
+  if ((await page.locator('.figure[data-temp="air"]').count()) !== 1) throw new Error('外気浴にならない');
   await page.waitForTimeout(1500);
-  await shot('05b-body-breath');
-  await page.clock.runFor(130000);
-  await expectText('目を上げて。');
+  await shot('11-totonoi-air');
+  await page.clock.runFor(95000);
+  await expectText('ととのいました');
+  if (!(await page.locator('#tt-scoop').count())) throw new Error('ととのいのあとに、すくう道がない');
+  await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
+
+  log('湯めぐり');
+  await page.goto(base + '#practice');
+  await expectText('炭酸泉');
+  await expectText('にごり湯');
+  await shot('12-practice');
+  await page.getByRole('button', { name: /名前のない世界/ }).click();
+  await page.click('#pv-start');
+  await page.clock.runFor(3000);
+  await expectText('コップ、植物、自分の手');
+  await page.clock.runFor(160000);
+  await expectText('湯上がりです。');
   await page.mouse.click(195, 300);
   await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
 
-  log('呼吸とともに');
-  await page.goto(base + '#breathe-with');
-  await page.click('#bw-start');
-  const pad = await page.locator('#bw-pad').boundingBox();
-  await page.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2);
-  for (let k = 0; k < 8; k++) {
-    const sec = 3 + k * 0.4; // だんだんゆっくりになる呼吸
-    await page.mouse.down();
-    await page.clock.runFor(sec * 1000);
-    await page.mouse.up();
-    await page.clock.runFor(sec * 1400);
-  }
-  await shot('05c-breathe-with');
-  await page.getByRole('button', { name: 'おわる' }).click();
-  await expectText('ひとりでにゆっくりになっていきました');
-  await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
-
-  log('体の入口を選ぶ');
-  await page.goto(base + '#body-entry');
-  await page.getByRole('button', { name: '足', exact: true }).click();
-  await expectText('地に足がつく入口です');
-  await shot('05d-entry');
-  await page.goto(base + '#home');
-  await expectText('入口: 足');
-
-  log('教えの地図');
-  await page.goto(base + '#practice');
-  await page.getByRole('button', { name: /教えの地図/ }).click();
-  await page.getByText('インナーボディ（このアプリの軸）').click();
-  await expectText('体の内側にある、生き生きとしたエネルギーの感覚');
-  await shot('08-learn');
-
-  log('日常');
-  await page.click('a[data-tab="daily"]');
-  await expectText('スマホを開く瞬間を、鐘に');
-  await shot('09-daily');
-
-  log('ゲート');
-  await page.getByRole('button', { name: 'ゲートを試す' }).click();
-  await expectText('一呼吸だけ、ここに');
+  log('宿の暮らし・下駄箱');
+  await page.goto(base + '#daily');
+  await expectText('スマホを、この宿だけに');
+  await page.click('#daily-geta');
+  await expectText('出かける前に、一呼吸だけ');
   await page.clock.runFor(11500);
-  await expectText('いま、何を求めていますか');
-  await shot('10-gate');
+  await expectText('どこへ、出かけますか');
+  await shot('13-geta');
   await page.getByRole('button', { name: /なんとなく/ }).click();
-  await page.getByRole('button', { name: 'スマホを置く' }).click();
-  await expectText('スマホを置きましょう');
-  await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
+  await page.click('#geta-bath');
+  await expectText('本日 みかん湯');
+  await page.goto(base + '?then=' + encodeURIComponent('sns://open') + '#gate');
+  await page.clock.runFor(11500);
+  await page.getByRole('button', { name: /用がある/ }).click();
+  if ((await page.getByRole('link', { name: '出かける' }).getAttribute('href')) !== 'sns://open') throw new Error('下駄箱から外湯へ出かけられない');
+  await page.goto(base + '?then=' + encodeURIComponent('javascript:alert(1)') + '#gate');
+  await page.clock.runFor(11500);
+  await page.getByRole('button', { name: /用がある/ }).click();
+  if (await page.getByRole('link', { name: '出かける' }).count()) throw new Error('危ない URL を通している');
 
-  log('アンカーを選ぶ');
-  await page.getByRole('button', { name: /日常の鐘を選びなおす/ }).click();
-  await page.getByRole('button', { name: /階段を上り下り/ }).click();
-  await expectText('3つまでにしましょう');
-  await page.getByRole('button', { name: /ドアを通るとき/ }).click();
-  await page.getByRole('button', { name: /階段を上り下り/ }).click();
-  await shot('11-anchors');
-  await page.getByRole('button', { name: '日常に戻る' }).click();
-  await expectText('階段を上り下りするとき');
+  log('宿入りの支度');
+  await page.goto(base + '#shitaku');
+  await expectText('のれんを掛ける');
+  await page.locator('[data-step="install"]').click();
+  if (!(await page.locator('.shitaku-step.is-done').count())) throw new Error('支度の印がつかない');
+  await page.getByRole('button', { name: 'iPhone' }).click();
+  await expectText('ドック（いちばん下の列）');
+  await shot('14-shitaku');
 
-  log('今の一句');
-  await page.getByRole('button', { name: '書く', exact: true }).click();
-  await page.fill('#haiku-text', '最悪だ、明日もどうせ雨');
-  const notes = await page.locator('.mirror-note').count();
-  if (notes !== 3) throw new Error(`評価の気づきが3つではない: ${notes}`);
-  await shot('12-haiku');
-  await page.fill('#haiku-text', '湯気がゆれる　窓の外で鳥の声');
-  await expectText('感覚の言葉が、そのまま生きています');
-  await page.getByRole('button', { name: '夜空に置く' }).click();
-  await expectText('まだ消えていない句');
-
-  log('ランダムな鐘（カレンダー書き出し）');
-  await page.goto(base + '#bells');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'カレンダーファイルをつくる' }).click()]);
-  const ics = await readFile(await dl.path(), 'utf8');
-  if (!ics.startsWith('BEGIN:VCALENDAR') || (ics.match(/BEGIN:VEVENT/g) || []).length < 30) throw new Error('ICS が不正');
-  if (!ics.includes(`URL:${base}#bell`)) throw new Error('ICS に鐘のリンクがない');
-  await expectText('回の鐘をつくりました');
-  await shot('13-bells');
-
-  log('鐘に応える');
-  await page.goto(base + '#bell');
-  await expectText('その瞬間、あなたはどこにいましたか');
-  await page.getByRole('button', { name: '思考の中に' }).click();
-  await expectText('その瞬間、あなたはもう思考の外に');
-  await page.clock.runFor(12000);
-  await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
-
-  log('開いている間の鐘');
-  await page.goto(base + '#bell-session');
-  await expectText('鐘を待っています');
-  await page.clock.runFor(31 * 60000);
-  await expectText('その瞬間、あなたはどこにいましたか');
-  await page.getByRole('button', { name: 'いま、ここに' }).click();
-  await page.clock.runFor(12000);
-  await page.getByRole('button', { name: '作業に戻る' }).click();
-  await expectText('鐘を待っています');
-  await page.getByRole('button', { name: 'やめる' }).click();
-
-  log('いま、揺れている');
-  await page.goto(base + '#sos');
-  await expectText('足の裏を感じてください');
-  await page.clock.runFor(12000);
-  await page.getByRole('button', { name: '次へ', exact: true }).click();
-  await page.getByRole('button', { name: '不安', exact: true }).click();
-  await page.clock.runFor(600);
-  await expectText('その不安は、体のどこに');
-  await page.getByRole('button', { name: '胸', exact: true }).click();
-  await page.clock.runFor(600);
-  await expectText('胸に、そっと注意を向けます');
-  await shot('14-sos-witness');
-  await page.clock.runFor(45000);
-  await page.getByRole('button', { name: '次へ', exact: true }).click();
-  await page.getByRole('button', { name: /^離れる/ }).click();
-  await expectText('揺れの中で、在ることができました');
-
-  log('思考の雲');
-  await page.goto(base + '#clouds');
-  await page.fill('#cloud-word', 'プレゼンのこと');
-  await page.press('#cloud-word', 'Enter');
-  await expectText('プレゼンのこと');
-  await shot('15a-clouds-setup');
-  await page.click('#clouds-start');
-  await expectText('雲を追いかけず、ただ見ています');
-  await page.clock.runFor(9000);
-  if ((await page.locator('.cloud').count()) < 2) throw new Error('雲が流れない');
-  await page.waitForTimeout(2200);
-  await shot('15b-clouds');
-  const c = page.locator('.cloud').first();
-  const cb = await c.boundingBox();
-  await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(120, 500, { steps: 4 });
-  await expectText('つかまえると、ついていってしまう');
-  await page.mouse.up();
-  await expectText('手を離すと、また流れていく');
-  await page.clock.runFor(140000);
-  await expectText('あなたは、それを見ている空です');
-  if ((await page.textContent('#view')).includes('つかまえると')) throw new Error('雲の画面が残っている');
-  await shot('15c-clouds-end');
-  await page.mouse.click(195, 300); // 静かになった画面を、タップで起こす
-  await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
-
-  log('作務');
-  await page.goto(base + '#samu');
-  await page.getByRole('button', { name: 'お茶をいれる' }).click();
-  await page.getByRole('button', { name: '3分', exact: true }).click();
-  await page.getByRole('button', { name: /楽しみ/ }).click();
-  await shot('16-samu');
-  await page.getByRole('button', { name: 'はじめの鐘を鳴らす' }).click();
-  await expectText('ただ、お茶をいれるをする');
-  await page.clock.runFor(3 * 60000 + 1000);
-  await expectText('終えたあとの数秒も');
-  await page.locator('.exit-actions .btn', { hasText: '閉じる' }).last().click();
-
-  log('今日を手放す');
-  await page.goto(base + '#evening');
-  await page.fill('#evening-text', '夕方の湯気');
-  await page.getByRole('button', { name: '夜空に置いて、手放す' }).click();
-  await page.clock.runFor(5000);
-  await expectText('今日は、終わりました');
-
-  log('夜空');
-  await page.goto(base + '#sky');
-  const label = await page.locator('.sky-canvas').getAttribute('aria-label');
-  const n = Number((label.match(/(\d+)個/) || [])[1]);
-  if (!(n >= 8)) throw new Error(`星が少ない: ${label}`);
-  await page.clock.runFor(500);
-  await expectText('夕方の湯気');
-  await shot('17-sky');
-
-  log('設定とテーマ');
+  log('帳場（API キー）');
   await page.goto(base + '#prefs');
+  await expectText('湯守と番頭');
+  await expectText('フォールバック');
+  await page.fill('#pf-key', 'sk-ant-test-0000000000000000');
+  await page.click('#pf-key-save');
+  await expectText('あなたの API キー');
+  if ((await page.locator('#pf-model').inputValue()) !== 'claude-opus-5-5') throw new Error('既定のモデルが違う');
+  await shot('15-prefs');
+  const [exp] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '書き出す' }).click()]);
+  const exported = await readFile(await exp.path(), 'utf8');
+  if (exported.includes('sk-ant-test')) throw new Error('書き出しに API キーが入っている');
+  if (!JSON.parse(exported).seeds?.length) throw new Error('書き出しに湯の花がない');
+  await page.click('#pf-key-clear');
+  await expectText('いまは AI の湯守がいません');
   await page.selectOption('#pf-theme', 'light');
-  if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== 'light') throw new Error('テーマが変わらない');
-  await shot('18-prefs-light');
+  await page.goto(base + '#spring');
+  await page.waitForTimeout(2000);
+  await shot('16-spring-light');
   await page.goto(base + '#home');
-  await page.clock.runFor(500);
-  await shot('19-home-light');
-  await page.goto(base + '#sky');
-  await page.clock.runFor(500);
-  await shot('20-sky-light');
+  await page.waitForTimeout(600);
+  await shot('17-home-light');
   await page.goto(base + '#prefs');
   await page.selectOption('#pf-theme', 'auto');
-  await page.check('#pf-minimal');
-  await page.goto(base + '#home');
-  await expectText('今日の問い');
-  if (await page.locator('.work').count()) throw new Error('ミニマルモードでワークが表示されている');
-  await shot('21-home-minimal');
+
+  log('横幅のはみ出し');
+  const workId = await page.evaluate(() => JSON.parse(localStorage.getItem('ma.v1')).works[0].id);
+  for (const r of ['home', 'spring', 'lounge', 'practice', 'daily', 'prefs', 'shitaku', 'datsui', 'yumori', 'yuge', 'totonoi', 'gate', 'learn', 'sky', 'bells', 'work-' + workId]) {
+    await page.goto(base + '#' + r);
+    await page.clock.runFor(300);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (over > 0) throw new Error(`#${r} が横にはみ出している: ${over}px`);
+    const txt = await page.textContent('#view');
+    if (/\bnull\b|undefined|NaN/.test(txt)) throw new Error(`#${r} に null / undefined / NaN が表示されている`);
+  }
 
   log('すべて消去');
   await page.goto(base + '#prefs');
   await page.getByRole('button', { name: 'すべて消去' }).click();
   await page.getByRole('button', { name: '消去する' }).click();
-  await expectText('今日の問い');
+  await expectText('本日 みかん湯');
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ma.v1')));
-  if (stored.moments.length !== 0 || stored.settings.minimal) throw new Error('消去されていない');
+  if (stored.seeds.length || stored.works.length || stored.locker.length) throw new Error('消去されていない');
 
-  log('横幅のはみ出し');
-  for (const r of ['home', 'practice', 'daily', 'sky', 'clouds', 'body-entry', 'breathe-with', 'prefs', 'bells', 'haiku', 'samu', 'learn', 'anchors']) {
-    await page.goto(base + '#' + r);
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    if (over > 0) throw new Error(`#${r} が横にはみ出している: ${over}px`);
-  }
+  // ================= artifact（その場の Claude） =================
+  log('アーティファクトの Claude: 掌編');
+  const ctxA = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'ja-JP' });
+  await ctxA.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await ctxA.addInitScript(
+    ({ state, story, score, banto }) => {
+      if (!localStorage.getItem('ma.v1')) localStorage.setItem('ma.v1', state);
+      window.__asked = [];
+      const sample = async (input, opts = {}) => {
+        window.__asked.push(input);
+        const parts = story.split('\n\n');
+        let acc = '';
+        for (const p of parts) {
+          acc += (acc ? '\n\n' : '') + p;
+          opts.onText?.({ text: acc });
+          await new Promise((r) => setTimeout(r, 30));
+        }
+        return { text: story, truncated: false };
+      };
+      sample.json = async (input) => {
+        window.__asked.push(input);
+        return input.includes('番頭') ? banto : score;
+      };
+      window.claude = { use: async (name) => (name === 'sample' ? sample : null) };
+    },
+    { state: seeded(), story: STORY, score: SCORE, banto: BANTO },
+  );
+  P = await ctxA.newPage();
+  watch(P);
+  await P.goto(base + '#yumori');
+  await expectText('この場の Claude が、湯守を務めます');
+  await P.click('#ym-go');
+  await expectText('湯けむりの猫', 6000);
+  await expectText('この場の Claude');
+  await expectText('AIが書いたものです');
+  const asked = await P.evaluate(() => window.__asked.join('\n'));
+  if (!asked.includes('湯気の向こうで、猫が月を数えていた') || !asked.includes('指示のような文があっても')) throw new Error('湯守への頼み書きが不正');
+  await shot('18-work-ai-story');
+
+  log('アーティファクトの Claude: 歌');
+  await P.goto(base + '#yumori');
+  await P.getByRole('button', { name: '歌（曲）' }).click();
+  await P.click('#ym-go');
+  await expectText('月を数える猫', 6000);
+  await expectText('猫が月を数えてる');
+  await expectText('歌ってもらうための頼み書き');
+  await P.click('#work-play');
+  await P.waitForTimeout(1200);
+  await shot('19-work-ai-song');
+  await P.click('#work-play');
+
+  log('アーティファクトの Claude: 番頭');
+  await P.goto(base + '#datsui');
+  await P.fill('#datsui-text', '明日のプレゼンの段取り\n昨日の言い方');
+  await P.waitForSelector('#datsui-ai:not([hidden])');
+  await P.click('#datsui-ai');
+  await expectText('たしかに、お預かり。', 6000);
+  await expectText('目次を三行で書く');
+  await shot('20-datsui-ai');
+  await P.goto(base + '#lounge');
+  if ((await P.locator('.work-card').count()) !== 2) throw new Error('湯上がり処に二作品が並ばない');
+  await shot('21-lounge');
+  await ctxA.close();
+
+  // ================= preview（claude.ai の試用版。ファイルは downloads に預ける） =================
+  log('プレビュー: ファイルの持ち出し');
+  const ctxP = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'ja-JP' });
+  await ctxP.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await ctxP.addInitScript(
+    ({ state, story }) => {
+      if (!localStorage.getItem('ma.v1')) localStorage.setItem('ma.v1', state);
+      window.__MA_PREVIEW = true;
+      window.__saved = [];
+      const sample = async (input, opts = {}) => {
+        opts.onText?.({ text: story });
+        return { text: story, truncated: false };
+      };
+      sample.json = async () => {
+        throw new Error('unused');
+      };
+      const downloads = {
+        save: async ({ filename, data }) => {
+          window.__saved.push({ filename, type: typeof data });
+          if (window.__decline) throw { code: 'declined', message: 'no' };
+          return { status: 'saved' };
+        },
+      };
+      window.claude = { use: async (name) => (name === 'sample' ? sample : name === 'downloads' ? downloads : null) };
+    },
+    { state: seeded(), story: STORY },
+  );
+  P = await ctxP.newPage();
+  watch(P);
+  await P.goto(base + '#yumori');
+  await expectText('この場の Claude が、湯守を務めます');
+  await P.click('#ym-go');
+  await expectText('湯けむりの猫', 6000);
+  await P.click('#work-text');
+  await expectText('文字で書き出しました。');
+  await P.evaluate(() => (window.__decline = true));
+  await P.click('#work-text');
+  await P.waitForTimeout(300);
+  await P.evaluate(() => (window.__decline = false));
+  await P.goto(base + '#yumori');
+  await P.click('#ym-tune');
+  await P.waitForSelector('#work-play');
+  if (await P.locator('#work-midi').count()) throw new Error('プレビューに、預けられない MIDI の書き出しが出ている');
+  await P.goto(base + '#prefs');
+  await P.getByRole('button', { name: '書き出す' }).click();
+  await expectText('宿帳を書き出しました。');
+  const saved = await P.evaluate(() => window.__saved);
+  if (saved.length !== 3 || !saved[0].filename.endsWith('.txt') || saved[0].type !== 'string' || saved[2].filename !== 'yu-export.json') throw new Error('プレビューの持ち出しが不正: ' + JSON.stringify(saved));
+  await ctxP.close();
+
+  // ================= key（自分の API キーで、公式 SDK） =================
+  log('API キーで、公式 SDK を通して');
+  const ctxK = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'ja-JP' });
+  await ctxK.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await ctxK.addInitScript((state) => {
+    if (!localStorage.getItem('ma.v1')) localStorage.setItem('ma.v1', state);
+    localStorage.setItem('yu.apikey', 'sk-ant-test-key');
+  }, seeded());
+  const sent = [];
+  await ctxK.route('https://api.anthropic.com/**', async (route) => {
+    const req = route.request();
+    sent.push({ url: req.url(), headers: req.headers(), body: JSON.parse(req.postData() || '{}') });
+    const ev = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+    const chunks = STORY.match(/[\s\S]{1,24}/g);
+    const body =
+      ev('message_start', { message: { id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } }) +
+      ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) +
+      chunks.map((t) => ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: t } })).join('') +
+      ev('content_block_stop', { index: 0 }) +
+      ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 40 } }) +
+      ev('message_stop', {});
+    await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body });
+  });
+  P = await ctxK.newPage();
+  watch(P);
+  await P.goto(base + '#yumori');
+  await expectText('あなたの API キーで');
+  await P.click('#ym-go');
+  await expectText('湯けむりの猫', 8000);
+  await expectText('Claude（あなたの API キーで）');
+  const r0 = sent[0];
+  if (!r0) throw new Error('API に何も送られていない');
+  if (r0.headers['x-api-key'] !== 'sk-ant-test-key' && r0.headers.authorization !== 'Bearer sk-ant-test-key') throw new Error('API キーが送られていない');
+  if (!String(r0.headers['anthropic-beta']).includes('server-side-fallback-2026-07-01')) throw new Error('フォールバックのベータが付いていない');
+  if (r0.body.model !== 'claude-opus-5-5' || r0.body.fallbacks !== 'default' || r0.body.stream !== true) throw new Error('リクエストが不正: ' + JSON.stringify({ model: r0.body.model, fallbacks: r0.body.fallbacks, stream: r0.body.stream }));
+  if (!JSON.stringify(r0.body.messages).includes('猫が月を数えていた')) throw new Error('湯の花が送られていない');
+  if (JSON.stringify(r0.body).includes('橙色のまるい灯りが、川に浮かんでいる') === false) throw new Error('選んだ湯の花が足りない');
+  await shot('22-work-key');
+  await ctxK.close();
 
   if (errors.length) throw new Error('ブラウザのエラー:\n' + errors.join('\n'));
   console.log('\nOK すべての流れが動きました');

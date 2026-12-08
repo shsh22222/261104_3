@@ -1,7 +1,7 @@
 {
-  "name": "間 MA",
-  "short_name": "間",
-  "description": "思考と思考のあいだへ。いまに在るための、静かなアプリ。",
+  "name": "ゆ — スマホを、温泉にする",
+  "short_name": "ゆ",
+  "description": "スマホを、温泉にする。体を味わい、湧いたイメージをすくい、AIの湯守が物語や歌に仕立てる。",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
@@ -9,16 +9,50 @@
   "orientation": "portrait",
   "background_color": "#0b1117",
   "theme_color": "#0b1117",
-  "categories": ["health", "lifestyle"],
+  "categories": [
+    "health",
+    "lifestyle",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ],
   "shortcuts": [
-    { "name": "一呼吸", "url": "./#breath" },
-    { "name": "ゲート", "url": "./#gate" },
-    { "name": "いま、揺れている", "url": "./#sos" }
+    {
+      "name": "湯船",
+      "url": "./#home"
+    },
+    {
+      "name": "すくう",
+      "url": "./#yuge"
+    },
+    {
+      "name": "脱衣所",
+      "url": "./#datsui"
+    },
+    {
+      "name": "下駄箱",
+      "url": "./#gate"
+    }
   ]
 }

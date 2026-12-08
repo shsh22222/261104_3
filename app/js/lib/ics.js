@@ -86,10 +86,10 @@ export function buildICS(times, { appUrl = '', prompts = [], now = new Date(), r
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//MA Presence//Bells//JA',
+    'PRODID:-//Yu Onsen//Bells//JA',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:間 鐘',
+    'X-WR-CALNAME:ゆ 鐘',
   ];
   times.forEach((t, i) => {
     const prompt = prompts.length ? prompts[Math.floor(rand() * prompts.length)] : '一呼吸。';

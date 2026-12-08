@@ -1,9 +1,11 @@
-// 端末内だけに保存する。送信はしない。
+// 宿帳。端末内だけに保存する。送信はしない（AIに頼むときだけ、選んだものを、見せてから送る）。
 // localStorage が使えない環境（プライベートブラウズ等）ではメモリだけで動く。
+// 保存の鍵は「間 MA」の頃から変えていない（以前の設定や星を引き継ぐため）。
 
 import { pruneMoments } from './lib/sky.js';
 
 const KEY = 'ma.v1';
+const API_KEY = 'yu.apikey'; // API キーは宿帳と別にしまう。書き出しにも含めない。
 const SAMPLE_DAYS = 30;
 const DAY = 86400000;
 
@@ -19,6 +21,10 @@ export const DEFAULT_SETTINGS = {
   minimal: false,
   bodyEntry: 'hands', // インナーボディの入口: hands | feet | belly | chest | whole
   breathPace: 'calm', // calm | deep | even
+  noren: true, // しばらくぶりに開いたとき、のれんをくぐる
+  coolMin: 4, // 湯冷めのお知らせ（分）。0 で出さない
+  aiModel: 'claude-opus-5-5',
+  vertical: true, // 小説を縦書きで読む
 };
 
 function fresh() {
@@ -29,6 +35,11 @@ function fresh() {
     anchors: ['phone', 'handwash', 'door'],
     moments: [],
     samples: [],
+    seeds: [], // 湯の花（湧いたイメージ）。数えない。湯に還すまで残る
+    works: [], // 湯守が仕立てた作品
+    locker: [], // 脱衣所で預けた考えごと
+    shitaku: [], // 宿入りの支度で、整えたもの
+    lastSeen: 0,
   };
 }
 
@@ -45,6 +56,10 @@ function read() {
       moments: Array.isArray(data.moments) ? data.moments : [],
       samples: Array.isArray(data.samples) ? data.samples : [],
       anchors: Array.isArray(data.anchors) ? data.anchors : base.anchors,
+      seeds: Array.isArray(data.seeds) ? data.seeds : [],
+      works: Array.isArray(data.works) ? data.works : [],
+      locker: Array.isArray(data.locker) ? data.locker : [],
+      shitaku: Array.isArray(data.shitaku) ? data.shitaku : [],
     };
   } catch {
     return fresh();
@@ -82,7 +97,7 @@ export function update(fn) {
   save();
 }
 
-function uid() {
+export function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
@@ -109,13 +124,121 @@ export function prune(now = Date.now()) {
   state.samples = state.samples.filter((s) => now - s.t < SAMPLE_DAYS * DAY);
 }
 
+// ---- 湯の花 ----
+
+/** 湯の花を一つ、池に浮かべる。 */
+export function addSeed(seed) {
+  const s = {
+    id: uid(),
+    t: Date.now(),
+    text: String(seed.text || '').slice(0, 400),
+    color: /^#[0-9a-f]{6}$/i.test(seed.color || '') ? seed.color : '#7aa6a1',
+    colorName: String(seed.colorName || '').slice(0, 12),
+    tex: (seed.tex || []).map(String).slice(0, 3),
+    ko: seed.ko || '',
+    season: seed.season || '',
+    part: seed.part || '',
+    bath: seed.bath || '',
+  };
+  state.seeds.push(s);
+  save();
+  return s;
+}
+
+/** 湯に還す（消える）。 */
+export function removeSeed(id) {
+  state.seeds = state.seeds.filter((s) => s.id !== id);
+  save();
+}
+
+// ---- 作品 ----
+
+export function addWork(work) {
+  const w = { id: uid(), t: Date.now(), ...work };
+  state.works.push(w);
+  save();
+  return w;
+}
+
+export function updateWork(id, patch) {
+  const w = state.works.find((x) => x.id === id);
+  if (w) Object.assign(w, patch);
+  save();
+  return w;
+}
+
+export function removeWork(id) {
+  state.works = state.works.filter((w) => w.id !== id);
+  save();
+}
+
+// ---- 貴重品ロッカー ----
+
+/** 預かりものを入れる。木札の番号は、空いているものから。 */
+export function addLocker(items, due) {
+  const used = new Set(state.locker.map((l) => l.no));
+  const added = items.map((it) => {
+    let no = 1 + Math.floor(Math.random() * 48);
+    for (let k = 0; used.has(no) && k < 60; k++) no = (no % 48) + 1;
+    used.add(no);
+    const l = { id: uid(), t: Date.now(), due, no, text: String(it.text).slice(0, 300), kind: it.kind || 'later', memo: it.memo || '', step: it.step || '' };
+    state.locker.push(l);
+    return l;
+  });
+  save();
+  return added;
+}
+
+export function removeLocker(id) {
+  state.locker = state.locker.filter((l) => l.id !== id);
+  save();
+}
+
+export function updateLocker(id, patch) {
+  const l = state.locker.find((x) => x.id === id);
+  if (l) Object.assign(l, patch);
+  save();
+}
+
+/** 戻ってきた預かりもの。 */
+export function returnedLocker(now = Date.now()) {
+  return state.locker.filter((l) => l.due <= now);
+}
+
+// ---- API キー（端末の中だけ）----
+
+let memKey = '';
+export function getKey() {
+  try {
+    return localStorage.getItem(API_KEY) || memKey;
+  } catch {
+    return memKey;
+  }
+}
+
+export function setKey(k) {
+  memKey = String(k || '').trim();
+  try {
+    if (memKey) localStorage.setItem(API_KEY, memKey);
+    else localStorage.removeItem(API_KEY);
+  } catch {
+    /* メモリだけで持つ */
+  }
+}
+
+export function touchSeen(now = Date.now()) {
+  state.lastSeen = now;
+  save();
+}
+
 export function exportJSON() {
-  return JSON.stringify({ exportedAt: new Date().toISOString(), app: '間 MA', ...state }, null, 2);
+  return JSON.stringify({ exportedAt: new Date().toISOString(), app: 'ゆ', ...state }, null, 2);
 }
 
 export function resetAll() {
   state = fresh();
   state.onboarded = true;
+  setKey('');
   save();
 }
 

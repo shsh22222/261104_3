@@ -1,7 +1,7 @@
 /*
-  間 MA
-  Layout: 一本の静かな柱。中心に呼吸の円。タブは画面の下端に固定。没入画面ではタブを消す。
-  Color: 夜の藍墨（地）、月明かり（文字）、真鍮の鐘（アクセント）。朝のテーマは霧の青灰。
+  ゆ — スマホを、温泉にする。
+  Layout: 一本の静かな柱。中心に湯船（体の図）。タブは「湯・湧・遊」の三つ。没入画面ではタブを消す。
+  Color: 夜の藍墨（地）、月明かり（文字）、真鍮の鐘（アクセント）。湯の色は季節湯で変わる（--yu-water）。
 */
 :root {
   --bg: #0b1117;
@@ -1745,60 +1745,6 @@ body.holding .tabbar {
   color: var(--accent);
 }
 
-/* ---------- いまのワーク（一つだけ） ---------- */
-.work {
-  border-radius: 20px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  overflow: hidden;
-}
-.work-main {
-  position: relative;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 48px 18px 18px;
-  border: 0;
-  background: none;
-  text-align: left;
-  color: var(--fg);
-}
-.work-title {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-family: var(--f-display);
-  font-size: var(--t-5);
-  letter-spacing: 0.04em;
-}
-.work-min {
-  font-family: var(--f-body);
-  font-size: var(--t-1);
-  color: var(--faint);
-  letter-spacing: 0.08em;
-}
-.work-note {
-  font-size: var(--t-2);
-  line-height: 1.8;
-  color: var(--muted);
-}
-.work-go {
-  position: absolute;
-  right: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.work .anchor-mini {
-  padding: 0 18px 6px;
-}
 .side-doors {
   display: flex;
   flex-wrap: wrap;
@@ -2051,6 +1997,1571 @@ body.holding .hold-meta {
   transition: opacity 1s ease;
 }
 
+/* =====================================================================
+   ゆ（第4回専門家会議）
+   ===================================================================== */
+:root {
+  --yu-water: rgba(120, 186, 196, 0.42);
+  --steam: rgba(219, 228, 231, 0.5);
+  --wood: #6b4f33;
+  --wood-light: #a5825b;
+  --noren: #1f3550;
+  --noren-fg: #f2ead8;
+  --hot: #e2885b;
+  --cold: #6fb4e0;
+}
+:root[data-theme="light"] {
+  --steam: rgba(21, 33, 42, 0.28);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --steam: rgba(21, 33, 42, 0.28);
+  }
+}
+
+/* ---------- 見出しの右の、小さな入口 ---------- */
+.page-head > .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* ---------- タブ: 湯・湧・遊 ---------- */
+.tabbar a span {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.tabbar a b {
+  font-family: var(--f-display);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* ---------- 湯の図: 湯面、温冷、しびれ ---------- */
+.figure {
+  --water: 0;
+  --water-dur: 10s;
+}
+.figure .water,
+.figure .sparks {
+  pointer-events: none;
+}
+.figure .water-level {
+  transform: translateY(calc(310px - var(--water) * 270px));
+  transition: transform var(--water-dur) cubic-bezier(0.33, 0, 0.2, 1);
+}
+.figure .water-body {
+  fill: var(--yu-water);
+  animation: yu-wave 7s linear infinite;
+}
+@keyframes yu-wave {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100px);
+  }
+}
+.figure[data-temp="hot"] {
+  --glow-core: #ffe0c2;
+  --glow-mid: var(--hot);
+}
+.figure[data-temp="cold"] {
+  --glow-core: #e6f6ff;
+  --glow-mid: var(--cold);
+}
+.figure[data-temp="cold"] .water-body {
+  fill: rgba(111, 180, 224, 0.45);
+}
+.figure[data-temp="air"] {
+  --glow-core: #fff7e4;
+  --glow-mid: #c9b2e6;
+}
+.figure .spark {
+  fill: var(--glow-core);
+  opacity: 0;
+}
+.figure[data-temp="air"] .spark,
+body.holding .figure .spark {
+  animation: yu-spark 2.2s ease-in-out infinite;
+}
+body.holding .figure:not([data-temp]) .spark {
+  animation-duration: 3.4s;
+}
+@keyframes yu-spark {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+.tt-badge {
+  min-height: 1.6em;
+  font-family: var(--f-display);
+  font-size: var(--t-5);
+  letter-spacing: 0.4em;
+  color: var(--accent);
+}
+
+/* ---------- 湯船（ホーム） ---------- */
+.fuda {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--wood-light);
+  border-radius: 3px;
+  color: var(--fg);
+  font-family: var(--f-display);
+  font-size: var(--t-1);
+  letter-spacing: 0.16em;
+  background: linear-gradient(180deg, rgba(165, 130, 91, 0.16), rgba(165, 130, 91, 0.04));
+}
+.figure-btn {
+  position: relative;
+}
+.steam-rise {
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  width: 90px;
+  height: 70px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.steam-rise i,
+.yuge-steam i,
+.rise-steam span {
+  position: absolute;
+  bottom: 0;
+  width: 18px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--steam), transparent);
+  filter: blur(4px);
+  opacity: 0;
+}
+.steam-rise i:nth-child(1) {
+  left: 10px;
+}
+.steam-rise i:nth-child(2) {
+  left: 36px;
+  animation-delay: 1.2s !important;
+}
+.steam-rise i:nth-child(3) {
+  left: 62px;
+  animation-delay: 2.4s !important;
+}
+body.holding .steam-rise i {
+  animation: yu-steam 3.6s ease-out infinite;
+}
+@keyframes yu-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scaleY(0.6);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px) scaleY(1.3) translateX(6px);
+  }
+}
+.locker-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+}
+.locker-banner-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.locker-banner-text span {
+  font-size: var(--t-1);
+  color: var(--muted);
+}
+.kifuda {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 48px;
+  border-radius: 4px 4px 6px 6px;
+  background: linear-gradient(180deg, var(--wood-light), var(--wood));
+  color: #fbf3e4;
+  font-family: var(--f-display);
+  font-size: 15px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.25);
+  position: relative;
+}
+.kifuda::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+}
+.yukagen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.yukagen-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+.yukagen-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--fg);
+}
+.yukagen-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.yukagen-chip[data-y="hot"] .yukagen-label {
+  color: var(--hot);
+}
+.yukagen-chip[data-y="cool"] .yukagen-label {
+  color: var(--cold);
+}
+.yukagen-label {
+  font-family: var(--f-display);
+  font-size: var(--t-3);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.yukagen-sub {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+.yukagen-out {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.yukagen-out:empty {
+  display: none;
+}
+.yukagen-note {
+  max-width: 22em;
+  font-size: var(--t-2);
+  line-height: 1.9;
+  color: var(--muted);
+}
+.doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.door {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 84px;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+  overflow: hidden;
+}
+.door::after {
+  content: "";
+  position: absolute;
+  right: -18px;
+  bottom: -26px;
+  width: 80px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--yu-water), transparent);
+  opacity: 0.6;
+}
+.door-label {
+  font-family: var(--f-display);
+  font-size: var(--t-4);
+  letter-spacing: 0.12em;
+}
+.door-sub {
+  font-size: var(--t-1);
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.door.is-datsui .door-label::after {
+  content: "番頭";
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-family: var(--f-body);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--faint);
+  vertical-align: 3px;
+}
+
+/* ---------- 湯から上がるとき ---------- */
+.rise {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px max(24px, env(safe-area-inset-right, 0px)) 32px max(24px, env(safe-area-inset-left, 0px));
+  background: var(--bg);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1.1s ease;
+}
+.rise.show {
+  opacity: 1;
+}
+.rise.leaving {
+  opacity: 0;
+}
+.rise-steam {
+  position: relative;
+  width: 90px;
+  height: 80px;
+}
+.rise-steam span {
+  animation: yu-steam 3.6s ease-out infinite;
+}
+.rise-steam span:nth-child(1) {
+  left: 12px;
+}
+.rise-steam span:nth-child(2) {
+  left: 36px;
+  animation-delay: 1.2s;
+}
+.rise-steam span:nth-child(3) {
+  left: 60px;
+  animation-delay: 2.4s;
+}
+.rise-title {
+  font-family: var(--f-display);
+  font-size: var(--t-5);
+  letter-spacing: 0.06em;
+}
+.rise-note {
+  max-width: 19em;
+  color: var(--muted);
+  font-size: var(--t-2);
+  line-height: 1.9;
+}
+.rise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* ---------- のれん ---------- */
+.noren-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.noren-curtain {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: min(70vw, 260px);
+  height: min(54vh, 340px);
+  padding: 0;
+  border: 0;
+  background: none;
+  border-top: 10px solid var(--wood);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.noren-panel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: linear-gradient(180deg, var(--noren), color-mix(in srgb, var(--noren) 82%, #000));
+  color: var(--noren-fg);
+  overflow: hidden;
+  transform-origin: top center;
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.9s ease;
+  box-shadow: inset 0 -30px 40px -30px rgba(0, 0, 0, 0.45);
+  animation: yu-sway 6s ease-in-out infinite;
+}
+.noren-panel.is-right {
+  animation-delay: -1.6s;
+}
+.noren-char {
+  font-family: var(--f-display);
+  font-size: min(36vw, 150px);
+  line-height: 1;
+}
+.noren-panel.is-left .noren-char {
+  transform: translateX(50%);
+}
+.noren-panel.is-right .noren-char {
+  transform: translateX(-50%);
+}
+.noren-curtain.is-open .noren-panel.is-left {
+  transform: translateX(-60%) rotate(8deg);
+  opacity: 0;
+}
+.noren-curtain.is-open .noren-panel.is-right {
+  transform: translateX(60%) rotate(-8deg);
+  opacity: 0;
+}
+@keyframes yu-sway {
+  0%,
+  100% {
+    transform: skewX(0deg);
+  }
+  50% {
+    transform: skewX(1.2deg);
+  }
+}
+.noren-curtain.is-open .noren-panel {
+  animation: none;
+}
+.noren-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: var(--bg);
+  transition: opacity 0.8s ease 0.2s;
+}
+.noren-overlay:has(.is-open) {
+  opacity: 0;
+}
+.noren-hint {
+  font-family: var(--f-display);
+  font-size: var(--t-3);
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+.welcome-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 21em;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.welcome-flow li {
+  display: grid;
+  grid-template-columns: 5.6em 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+.welcome-flow strong {
+  white-space: nowrap;
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: var(--t-4);
+  color: var(--accent);
+  letter-spacing: 0.12em;
+}
+.welcome-flow span {
+  font-size: var(--t-2);
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+/* ---------- 湯冷め ---------- */
+.cooling {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  z-index: 55;
+  width: min(calc(100% - 24px), 480px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transform: translateX(-50%);
+  animation: yu-drop 0.8s ease both;
+}
+@keyframes yu-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+.cooling-text {
+  font-size: var(--t-2);
+  line-height: 1.7;
+}
+.cooling-actions {
+  display: flex;
+  gap: 8px;
+}
+.rest-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--void);
+  color: var(--sky-star);
+  text-align: center;
+  animation: yu-fade 1.4s ease both;
+}
+@keyframes yu-fade {
+  from {
+    opacity: 0;
+  }
+}
+.rest-title {
+  font-family: var(--f-display);
+  font-size: var(--t-6);
+  letter-spacing: 0.2em;
+}
+.rest-sub {
+  font-family: var(--f-display);
+  color: var(--accent);
+}
+.rest-veil .fine {
+  color: var(--void-fg);
+}
+
+/* ---------- すくう（湯けむり） ---------- */
+.yuge {
+  --seed-color: #3fa4ae;
+  gap: 16px;
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+.yuge-steam {
+  position: relative;
+  width: 120px;
+  height: 70px;
+  margin: 0 auto -6px;
+}
+.yuge-steam i {
+  animation: yu-steam 4.2s ease-out infinite;
+}
+.yuge-steam i:nth-child(1) {
+  left: 8px;
+}
+.yuge-steam i:nth-child(2) {
+  left: 30px;
+  animation-delay: 0.9s;
+}
+.yuge-steam i:nth-child(3) {
+  left: 52px;
+  animation-delay: 1.8s;
+}
+.yuge-steam i:nth-child(4) {
+  left: 74px;
+  animation-delay: 2.7s;
+}
+.yuge-steam i:nth-child(5) {
+  left: 96px;
+  animation-delay: 3.6s;
+}
+.yuge-title {
+  font-family: var(--f-display);
+  font-size: var(--t-5);
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  word-break: auto-phrase;
+  text-wrap: balance;
+}
+.yuge-odai {
+  font-size: var(--t-1);
+  color: var(--faint);
+  letter-spacing: 0.04em;
+}
+.yuge-field {
+  position: relative;
+  width: 100%;
+}
+.yuge-text {
+  width: 100%;
+  min-height: 110px;
+  padding: 16px 16px 16px 44px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--seed-color) 55%, var(--line-strong));
+  background: color-mix(in srgb, var(--seed-color) 9%, var(--surface));
+  font-family: var(--f-display);
+  font-size: var(--t-4);
+  line-height: 1.8;
+}
+.yuge-flower {
+  position: absolute;
+  left: 14px;
+  top: 20px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff 0, var(--seed-color) 55%, color-mix(in srgb, var(--seed-color) 60%, #000));
+  box-shadow: 0 0 12px var(--seed-color);
+  transition: transform 1s ease, opacity 1s ease;
+}
+.yuge.scooped .yuge-flower {
+  transform: translateY(-60px) scale(1.6);
+  opacity: 0;
+}
+.yuge.scooped .yuge-text {
+  opacity: 0.4;
+  transition: opacity 0.8s ease;
+}
+.yuge-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.color-name {
+  margin-left: 6px;
+  color: var(--fg);
+  font-family: var(--f-display);
+  letter-spacing: 0.2em;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.swatch {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.swatch.is-on {
+  border-color: var(--fg);
+  transform: scale(1.08);
+}
+.mic-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  width: 100%;
+}
+.mic-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--t-2);
+}
+.mic-btn.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  animation: yu-listen 1.6s ease-in-out infinite;
+}
+@keyframes yu-listen {
+  50% {
+    box-shadow: 0 0 0 6px var(--accent-soft);
+  }
+}
+.mic-partial {
+  flex: 1;
+  font-size: var(--t-2);
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* ---------- 湯の花の池 ---------- */
+.spring-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+.pool {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.08;
+  max-height: 62vh;
+  border-radius: 50% 50% 46% 54% / 44% 46% 54% 56%;
+  background:
+    radial-gradient(120% 90% at 50% 10%, color-mix(in srgb, var(--yu-water) 70%, transparent), transparent 70%),
+    radial-gradient(100% 100% at 50% 100%, color-mix(in srgb, var(--fg) 14%, transparent), transparent 70%),
+    var(--bg-2);
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.pool-surface {
+  position: absolute;
+  inset: -20%;
+  background: repeating-radial-gradient(circle at 30% 20%, transparent 0 22px, rgba(255, 255, 255, 0.025) 23px 24px);
+  animation: yu-ripple 18s linear infinite;
+  pointer-events: none;
+}
+@keyframes yu-ripple {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.pool-empty {
+  aspect-ratio: 2 / 1;
+  max-width: 320px;
+  margin: 0 auto;
+}
+.flower {
+  position: absolute;
+  width: calc(var(--size, 1) * 34px);
+  height: calc(var(--size, 1) * 34px);
+  min-width: 30px;
+  min-height: 30px;
+  margin: calc(var(--size, 1) * -17px) 0 0 calc(var(--size, 1) * -17px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  animation: yu-float 9s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+.flower-petal {
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0, var(--c) 48%, color-mix(in srgb, var(--c) 55%, #000) 100%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c) 70%, transparent);
+}
+.flower.is-fresh .flower-petal {
+  animation: yu-bloom 2.4s ease both;
+}
+.flower.is-picked .flower-petal {
+  outline: 2px solid var(--fg);
+  outline-offset: 4px;
+}
+@keyframes yu-float {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  33% {
+    transform: translate(4px, -5px);
+  }
+  66% {
+    transform: translate(-4px, 3px);
+  }
+}
+@keyframes yu-bloom {
+  0% {
+    transform: scale(0.2);
+    box-shadow: 0 0 40px var(--c);
+  }
+  60% {
+    transform: scale(1.3);
+  }
+}
+.empty-pool,
+.lounge-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  text-align: center;
+}
+.empty-title {
+  font-family: var(--f-display);
+  font-size: var(--t-4);
+  letter-spacing: 0.06em;
+}
+.pick-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);
+  z-index: 25;
+  width: min(calc(100% - 24px), 500px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transform: translateX(-50%);
+}
+.pick-note {
+  font-size: var(--t-2);
+  color: var(--muted);
+}
+.pick-actions {
+  display: flex;
+  gap: 8px;
+}
+.seed-list,
+.source-list,
+.work-list,
+.locker-list,
+.shitaku-list,
+.manners,
+.fine-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seed-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--fg);
+  text-align: left;
+}
+.seed-row.is-picked {
+  background: var(--accent-soft);
+}
+.seed-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.seed-row-text,
+.source-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.seed-row-text strong,
+.source-text strong {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: var(--t-3);
+  line-height: 1.7;
+}
+.seed-row-text span,
+.source-text span {
+  font-size: var(--t-1);
+  color: var(--faint);
+}
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.sheet-panel {
+  position: relative;
+  width: min(100%, 540px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 20px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  text-align: center;
+  transform: translateY(100%);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet.show .sheet-scrim {
+  opacity: 1;
+}
+.sheet.show .sheet-panel {
+  transform: none;
+}
+.sheet-flower {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0, var(--c) 48%, color-mix(in srgb, var(--c) 55%, #000) 100%);
+  box-shadow: 0 0 22px var(--c);
+}
+.sheet-text {
+  max-width: 20em;
+  font-family: var(--f-display);
+  font-size: var(--t-4);
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+.sheet-meta {
+  font-size: var(--t-1);
+  color: var(--faint);
+}
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---------- 湯守に頼む ---------- */
+.source-list li {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.yumori-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.serial-pick:empty {
+  display: none;
+}
+.serial-pick {
+  margin-top: 12px;
+}
+.ai-line {
+  font-size: var(--t-2);
+  line-height: 1.8;
+  color: var(--muted);
+}
+.send-box {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 14px;
+  background: var(--bg-2);
+}
+.send-box summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: var(--t-2);
+  color: var(--muted);
+  cursor: pointer;
+}
+.send-box[open] {
+  padding-bottom: 12px;
+}
+.send-preview {
+  max-height: 40vh;
+  overflow: auto;
+  margin: 0 0 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--muted);
+}
+.yumori-actions,
+.datsui-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 16px;
+}
+.yumori-work:not(:empty) {
+  margin-top: 18px;
+}
+.brewing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 0;
+  text-align: center;
+}
+.brewing-title {
+  font-family: var(--f-display);
+  font-size: var(--t-4);
+  letter-spacing: 0.1em;
+}
+.yumori-live {
+  max-width: 100%;
+  max-height: 7.5em;
+  overflow: hidden;
+  font-family: var(--f-display);
+  font-size: var(--t-2);
+  line-height: 1.8;
+  color: var(--faint);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%);
+  mask-image: linear-gradient(180deg, transparent, #000 40%);
+}
+.error-line {
+  color: var(--danger);
+  font-size: var(--t-2);
+  line-height: 1.8;
+}
+.field-text {
+  width: 100%;
+  margin-top: 12px;
+}
+.handoff {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- 湯上がり処・作品 ---------- */
+.work-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.work-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--c) 10%, var(--surface)), var(--surface) 60%);
+  color: var(--fg);
+  text-align: left;
+}
+.work-kind {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--c) 60%, var(--line-strong));
+  font-family: var(--f-display);
+  font-size: var(--t-4);
+  color: color-mix(in srgb, var(--c) 50%, var(--fg));
+}
+.work-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.work-card-text strong {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: var(--t-4);
+  letter-spacing: 0.04em;
+}
+.work-lead {
+  font-size: var(--t-2);
+  color: var(--muted);
+  line-height: 1.7;
+}
+.work-meta {
+  font-size: var(--t-1);
+  color: var(--faint);
+}
+.lounge-noren {
+  display: flex;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 6px solid var(--wood);
+}
+.lounge-noren span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 64px;
+  background: var(--noren);
+  color: var(--noren-fg);
+  font-family: var(--f-display);
+  font-size: 18px;
+}
+.work-top {
+  display: flex;
+  justify-content: flex-end;
+}
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.work-title {
+  font-family: var(--f-display);
+  font-size: var(--t-6);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+}
+.work-tools,
+.work-out {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reader {
+  font-family: var(--f-display);
+  font-size: 17px;
+  line-height: 2.05;
+  letter-spacing: 0.04em;
+}
+.reader p + p {
+  margin-top: 1em;
+}
+.reader.is-vertical {
+  writing-mode: vertical-rl;
+  -webkit-writing-mode: vertical-rl;
+  height: min(68vh, 560px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 4px;
+  font-size: 17.5px;
+  line-height: 2;
+  text-orientation: mixed;
+  border-block: 1px solid var(--line);
+  scroll-snap-type: x proximity;
+}
+.reader.is-vertical p + p {
+  margin-top: 0;
+  margin-left: 0;
+  margin-inline-start: 0;
+  margin-block-start: 0;
+}
+.reader.is-vertical p {
+  text-indent: 1em;
+}
+.serial-nav {
+  display: flex;
+  justify-content: space-between;
+}
+.serial-nav:empty {
+  display: none;
+}
+.continue-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  text-align: center;
+}
+.work-mood {
+  color: var(--muted);
+  font-size: var(--t-2);
+}
+.player-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 0 6px;
+}
+.play-big {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--c) 40%, var(--glow-core)), var(--c));
+  color: #121a20;
+  box-shadow: 0 0 30px color-mix(in srgb, var(--c) 45%, transparent);
+}
+.play-big.is-on {
+  animation: rest-glow 4s ease-in-out infinite;
+}
+.yuzumen {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px 2px;
+  width: 100%;
+  min-height: 90px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--yu-water) 50%, transparent));
+}
+.note-dot {
+  width: calc(4px + var(--b) * 3px);
+  height: 6px;
+  margin-bottom: calc(var(--d) * 4px + 24px);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 70%, var(--fg));
+  opacity: 0.55;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.note-dot.is-rest {
+  opacity: 0;
+}
+.note-dot.is-lit {
+  opacity: 1;
+  transform: scale(1.6);
+  box-shadow: 0 0 10px var(--c);
+}
+.lyrics-text {
+  font-family: var(--f-display);
+  font-size: var(--t-4);
+  line-height: 2.1;
+  white-space: normal;
+}
+.source {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- 脱衣所 ---------- */
+.datsui-form textarea {
+  width: 100%;
+  min-height: 120px;
+}
+.locker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.locker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.locker-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.locker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.locker-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.locker-text strong {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: var(--t-3);
+  line-height: 1.7;
+}
+.locker-meta {
+  font-size: var(--t-1);
+  color: var(--faint);
+}
+.locker-memo {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  font-size: var(--t-2);
+  line-height: 1.8;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+.locker-step {
+  font-size: var(--t-2);
+  color: var(--accent);
+}
+.locker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.datsui-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  text-align: center;
+}
+.kifuda-row {
+  display: flex;
+  gap: 8px;
+  animation: yu-drop 0.8s ease both;
+}
+.datsui-done-title {
+  font-family: var(--f-display);
+  font-size: var(--t-5);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+.datsui-done-lead {
+  font-family: var(--f-display);
+  font-size: var(--t-4);
+  color: var(--accent);
+}
+.datsui-done .locker-list {
+  width: 100%;
+  text-align: left;
+}
+
+/* ---------- 湯めぐり ---------- */
+.bath-tag {
+  flex: none;
+  min-width: 4.6em;
+  padding: 3px 6px;
+  border: 1px solid var(--wood-light);
+  border-radius: 3px;
+  font-family: var(--f-display);
+  font-size: var(--t-1);
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--fg);
+  background: linear-gradient(180deg, rgba(165, 130, 91, 0.14), rgba(165, 130, 91, 0.03));
+}
+.list-row:has(.bath-tag) {
+  gap: 12px;
+}
+
+/* ---------- 下駄箱 ---------- */
+.geta-box {
+  display: grid;
+  grid-template-columns: repeat(4, 30px);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--wood);
+  border-radius: 3px;
+}
+.geta-box span {
+  height: 22px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--wood) 55%, var(--bg));
+}
+.geta-box span.is-mine {
+  background: var(--wood-light);
+}
+.geta .link-btn {
+  margin-top: 8px;
+}
+
+/* ---------- 支度 ---------- */
+.shitaku > .chips {
+  margin-bottom: 14px;
+}
+.shitaku-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shitaku-step details {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 0 14px;
+}
+.shitaku-step details[open] {
+  padding-bottom: 14px;
+}
+.shitaku-step summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  cursor: pointer;
+  list-style: none;
+}
+.shitaku-step summary::-webkit-details-marker {
+  display: none;
+}
+.shitaku-no {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  font-family: var(--f-display);
+  color: var(--muted);
+}
+.shitaku-step.is-done .shitaku-no {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.shitaku-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shitaku-text strong {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: var(--t-4);
+}
+.shitaku-text span {
+  font-size: var(--t-1);
+  color: var(--faint);
+}
+.howto-steps {
+  margin: 4px 0 12px;
+  padding-left: 1.4em;
+  font-size: var(--t-2);
+  line-height: 1.9;
+  color: var(--muted);
+}
+
+/* ---------- 帳場 ---------- */
+.key-row {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+.key-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 16px;
+}
+.fine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.fine-list li {
+  position: relative;
+  padding-left: 1em;
+  font-size: var(--t-1);
+  line-height: 1.8;
+  color: var(--faint);
+}
+.fine-list li::before {
+  content: "・";
+  position: absolute;
+  left: 0;
+}
+.kounou-list {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  gap: 8px 12px;
+  margin: 0 0 8px;
+  padding: 14px;
+  border: 1px solid var(--wood-light);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(165, 130, 91, 0.1), rgba(165, 130, 91, 0.02));
+  font-size: var(--t-2);
+  line-height: 1.8;
+}
+.kounou-list dt {
+  font-family: var(--f-display);
+  color: var(--accent);
+}
+.kounou-list dd {
+  margin: 0;
+}
+.manners {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  counter-reset: manner;
+}
+.manners li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 2.2em;
+  position: relative;
+  counter-increment: manner;
+}
+.manners li::before {
+  content: counter(manner, cjk-ideographic);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  font-family: var(--f-display);
+  color: var(--accent);
+}
+.manners strong {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: var(--t-3);
+}
+.manners span {
+  font-size: var(--t-1);
+  line-height: 1.8;
+  color: var(--muted);
+}
+
 @media (min-width: 720px) {
   .step-text {
     font-size: 28px;
@@ -2070,6 +3581,16 @@ body.holding .hold-meta {
   }
   .figure.resting .glow.on {
     animation: none;
+  }
+  .figure .water-body,
+  .pool-surface,
+  .flower,
+  .noren-panel,
+  .steam-rise i,
+  .yuge-steam i,
+  .rise-steam span,
+  .figure .spark {
+    animation: none !important;
   }
   .hold-line.in,
   .cloud-guide.in {

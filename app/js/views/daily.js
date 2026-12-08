@@ -12,7 +12,17 @@ function card(title, note, actions) {
 }
 
 export function dailyView(root) {
-  root.append(header('日常', '鐘は、暮らしの中に置く。'));
+  root.append(
+    header('宿の暮らし', '湯の外の時間も、宿の中。鐘は、暮らしの中に置く。', h('button', { class: 'icon-btn', 'aria-label': '湯船へ', onclick: () => go('home'), svg: ICONS.close })),
+    h(
+      'section',
+      { class: 'daily-card is-feature' },
+      h('p', { class: 'eyebrow' }, '宿入りの支度'),
+      h('h2', { class: 'daily-title' }, 'スマホを、この宿だけに'),
+      h('p', { class: 'daily-note' }, 'ホーム画面の真ん中に「ゆ」を置き、SNS は外湯へ。通知を湯止めし、下駄箱をかける。ひとつずつ、整えていきます。'),
+      h('div', { class: 'daily-actions' }, h('button', { class: 'btn btn-primary', id: 'daily-shitaku', onclick: () => go('shitaku') }, '支度をする')),
+    ),
+  );
 
   // 今日のアンカー
   const chosen = get().anchors.map((id) => ANCHORS.find((a) => a.id === id)).filter(Boolean);
@@ -51,7 +61,7 @@ export function dailyView(root) {
     ),
   );
 
-  // ゲート
+  // 下駄箱
   const gateUrl = appUrl() + '#gate';
   const urlEl = h('code', { class: 'url' }, gateUrl);
   root.append(
@@ -59,9 +69,9 @@ export function dailyView(root) {
       'section',
       { class: 'daily-card is-feature' },
       h('p', { class: 'eyebrow' }, 'いちばん効く鐘'),
-      h('h2', { class: 'daily-title' }, 'スマホを開く瞬間を、鐘に'),
-      h('p', { class: 'daily-note' }, '人は一日に何十回もスマホを手に取ります。SNSやニュースを開く前に、この「ゲート」で一呼吸の間を挟みます。'),
-      h('div', { class: 'daily-actions' }, h('button', { class: 'btn btn-primary', onclick: () => go('gate') }, 'ゲートを試す')),
+      h('h2', { class: 'daily-title' }, '下駄箱をかける'),
+      h('p', { class: 'daily-note' }, '人は一日に何十回もスマホを手に取ります。SNSやニュース（外湯）へ出かける前に、下駄箱で一呼吸の間を挟みます。'),
+      h('div', { class: 'daily-actions' }, h('button', { class: 'btn btn-quiet', id: 'daily-geta', onclick: () => go('gate') }, '下駄箱を試す')),
       h(
         'details',
         { class: 'howto' },
@@ -84,7 +94,7 @@ export function dailyView(root) {
         h(
           'ol',
           null,
-          h('li', null, 'このアプリをホーム画面に追加し、SNSアプリが置かれていた場所に置き換えます。指が覚えている場所に、鐘を置く工夫です。'),
+          h('li', null, 'このアプリをホーム画面に追加し、SNSアプリが置かれていた場所に置き換えます。指が覚えている場所に、湯の入口を置く工夫です。'),
           h('li', null, '自動化アプリ（MacroDroid など）を使う場合は、アプリ起動時に上のURLを開くよう設定します。'),
         ),
       ),
@@ -106,7 +116,7 @@ export function anchorsView(root) {
     header(
       '日常の鐘を選ぶ',
       `毎日必ずする行為の中から、${MAX_ANCHORS}つまで。少ないほど続きます。`,
-      h('button', { class: 'icon-btn', 'aria-label': '日常に戻る', onclick: () => go('daily'), svg: ICONS.close }),
+      h('button', { class: 'icon-btn', 'aria-label': '宿の暮らしに戻る', onclick: () => go('daily'), svg: ICONS.close }),
     ),
   );
   const list = h('ul', { class: 'anchor-pick' });
