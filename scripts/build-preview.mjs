@@ -23,16 +23,30 @@ const js = execFileSync('npx', ['--yes', 'esbuild@0.24.2', `${ROOT}/app/js/main.
 // アーティファクトの外枠が上下の安全領域を確保するので、本体側の上下余白は0にする
 const previewCss = `\n/* preview */\n:root{--view-safe-top:0px;--view-safe-bottom:0px}\n`;
 
-const page = `<title>ゆ</title>
+const SEARCH =
+  '温泉をたとえにした、静かなスマホアプリ「ゆ」の試用版です。湯船の人形に指を置いて体に浸かり、浮かんだ像を「湯の花」として池に浮かべます。' +
+  '湯の花をいくつか選ぶと、湯守（Claude）が掌編・詩・歌に仕立て、湯上がり処で読んだり聴いたりできます。記録はこの端末の中だけに置かれます。';
+
+const page = `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ゆ</title>
+<meta name="claude:search" content="${SEARCH}">
 <meta name="claude:viewport-fit-sides" content="cover">
 ${fonts ? `<link rel="stylesheet" href="${fonts}">` : ''}
 <style>
 ${css}${previewCss}</style>
+</head>
+<body>
 ${body}
 <script>window.__MA_PREVIEW = true;</script>
 <script>
 ${js.replace(/<\/script/gi, '<\\/script')}
 </script>
+</body>
+</html>
 `;
 
 await mkdir(dirname(out), { recursive: true });

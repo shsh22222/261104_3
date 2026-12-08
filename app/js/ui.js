@@ -106,6 +106,7 @@ export async function copyText(text, fallbackEl) {
 
 /** ファイルとして持ち出す（端末に保存）。 */
 export function download(name, blob) {
+  if (window.__MA_PREVIEW) return false; // claude.ai のプレビューでは、ファイルの書き出しが許されていない
   try {
     const url = URL.createObjectURL(blob);
     const a = h('a', { href: url, download: name });

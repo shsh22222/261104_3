@@ -18,6 +18,7 @@ const VIA = {
   paste: 'Claude のアプリ（貼り付け）',
   local: '湯の花の旋律（端末の中で）',
 };
+const NO_FILE = window.__MA_PREVIEW ? 'このプレビューでは、ファイルに書き出せません。「分ける」で写せます。' : '書き出せませんでした。';
 const KIND_LABEL = { story: '掌編', poem: '詩', song: '歌', tune: '湯の花の旋律' };
 
 function safeName(s) {
@@ -236,12 +237,12 @@ export function workView(root, id) {
             id: 'work-midi',
             onclick: () => {
               const ok = download(`${safeName(w.title)}.mid`, new Blob([scoreToMidi(w.score)], { type: 'audio/midi' }));
-              toast(ok ? 'MIDIファイルを書き出しました。音楽ソフトで開けます。' : '書き出せませんでした。');
+              toast(ok ? 'MIDIファイルを書き出しました。音楽ソフトで開けます。' : NO_FILE);
             },
           },
           'MIDIで持ち出す',
         )
-      : h('button', { class: 'btn btn-small btn-quiet', onclick: () => download(`${safeName(w.title)}.txt`, new Blob([text], { type: 'text/plain;charset=utf-8' })) }, '文字で持ち出す'),
+      : h('button', { class: 'btn btn-small btn-quiet', onclick: () => download(`${safeName(w.title)}.txt`, new Blob([text], { type: 'text/plain;charset=utf-8' })) || toast(NO_FILE) }, '文字で持ち出す'),
     h(
       'button',
       {
