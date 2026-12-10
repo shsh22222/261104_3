@@ -7,7 +7,8 @@
 //   artifact … window.claude.use('sample') を偽物に差し替えて
 //   key      … 公式 SDK が api.anthropic.com に送る中身を、ネットワークの手前で受け止めて
 import { createRequire } from 'node:module';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { encodeGift } from '../../app/js/lib/gift.js';
 import { start } from '../../scripts/serve.mjs';
 
 const require = createRequire(import.meta.url);
@@ -95,15 +96,49 @@ try {
     await page.waitForTimeout(1500);
     await shot('01b-welcome-soaking');
   });
-  await expectText('いい湯でしたか');
-  await shot('01c-welcome-after');
+  log('一番湯: 自分の言葉が、曲になる');
+  await expectText('いま、何が浮かびましたか');
+  await page.click('#welcome-scoop');
+  await expectText('ひとことだけでも');
+  await page.fill('#welcome-word', '橙色の灯りが、湯気の向こうで揺れていた');
+  await shot('01c-welcome-word');
+  await page.click('#welcome-scoop');
+  await expectText('あなたの言葉が、曲になりました');
+  await expectText('いまのが、この宿のぜんぶです');
+  await page.clock.runFor(1500);
+  if (!(await page.locator('#welcome-play.is-on').count())) throw new Error('一番湯の旋律が鳴らない');
+  await shot('01d-welcome-tune');
   await page.click('#welcome-start');
+
+  log('一番湯の作品: 湯札・のれん掛け・湯の時刻');
+  await expectText('湯札にして持ち出す');
+  await expectText('湯の花の旋律');
+  if (!(await page.locator('#install-card').count())) throw new Error('のれん掛けの誘いが出ない');
+  if (!(await page.locator('#yutime').count())) throw new Error('湯の時刻が出ない');
+  await shot('01e-ichiban-work');
+  await page.click('#install-no');
+  if (await page.locator('#install-card').count()) throw new Error('のれん掛けの誘いが消えない');
+  const [jikoku] = await Promise.all([page.waitForEvent('download'), page.click('#yutime-save')]);
+  if (jikoku.suggestedFilename() !== 'yu-jikoku.ics') throw new Error('湯の時刻のファイル名が違う');
+  const jikokuText = await readFile(await jikoku.path(), 'utf8');
+  if (!jikokuText.includes('RRULE:FREQ=DAILY') || !jikokuText.includes('#home')) throw new Error('湯の時刻の予定が不正');
+  await page.clock.runFor(1500);
+  await page.waitForTimeout(500);
+  const [fuda] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#work-card')]);
+  if (!fuda.suggestedFilename().endsWith('.png')) throw new Error('湯札が PNG ではない: ' + fuda.suggestedFilename());
+  const fudaBuf = await readFile(await fuda.path());
+  if (fudaBuf.length < 20000 || fudaBuf.readUInt32BE(16) !== 1080 || fudaBuf.readUInt32BE(20) !== 1350) throw new Error(`湯札の大きさが違う: ${fudaBuf.length}`);
+  if (SHOTS) await writeFile(`${SHOTS}/01f-fuda.png`, fudaBuf);
+  await page.click('#work-home');
 
   log('湯船（ホーム）');
   await expectText('本日 みかん湯');
+  await expectText('今日の一湯');
+  await expectText('朝湯 ── 目覚めの体');
+  if (await page.getByText('湯加減はいかがですか').isVisible()) throw new Error('ほかの湯が畳まれていない');
+  await page.click('#home-more summary');
   await expectText('山茶始開');
   await expectText('湯加減はいかがですか');
-  await expectText('朝湯');
   if ((await page.locator('.tabbar a').count()) !== 3) throw new Error('タブが3つではない');
   if ((await page.locator('.tabbar').textContent()).replace(/\s/g, '') !== '湯ひたる湧わく遊あそぶ') throw new Error('タブの名前が違う');
   await shot('02-home');
@@ -139,14 +174,14 @@ try {
 
   log('湯の花の池');
   await expectText('すくったイメージは、湯の花になって浮かんでいます');
-  if ((await page.locator('.flower').count()) !== 1) throw new Error('湯の花が浮かばない');
+  if ((await page.locator('.flower').count()) !== 2) throw new Error('湯の花が浮かばない');
   if (!(await page.locator('.flower.is-fresh').count())) throw new Error('すくったばかりの湯の花が光らない');
   await page.click('#spring-scoop');
   await page.fill('#yuge-text', '橙色のまるい灯りが、川に浮かんでいる');
   await page.getByRole('button', { name: '山吹', exact: true }).click();
   await page.click('#yuge-save');
   await page.clock.runFor(1300);
-  if ((await page.locator('.flower').count()) !== 2) throw new Error('湯の花が二つにならない');
+  if ((await page.locator('.flower').count()) !== 3) throw new Error('湯の花が三つにならない');
   if ((await page.textContent('#view')).match(/\d+\s*(個|つの湯の花)/)) throw new Error('湯の花を数えている');
   await page.waitForTimeout(2500);
   await shot('04-spring');
@@ -193,7 +228,7 @@ try {
   log('湯上がり処');
   await page.click('a[data-tab="lounge"]');
   await expectText('湯上がり処');
-  if ((await page.locator('.work-card').count()) !== 1) throw new Error('作品が並ばない');
+  if ((await page.locator('.work-card').count()) !== 2) throw new Error('作品が並ばない');
 
   log('頼み書きを Claude のアプリへ（手渡し）');
   await page.click('#lounge-ask');
@@ -425,6 +460,48 @@ try {
   await P.goto(base + '#lounge');
   if ((await P.locator('.work-card').count()) !== 2) throw new Error('湯上がり処に二作品が並ばない');
   await shot('21-lounge');
+
+  log('湯の花の便り');
+  await P.goto(base + '#home');
+  await expectText('湯の花の便り');
+  await expectText('のあなたから');
+  await shot('21b-letter');
+  await P.click('#today-continue');
+  await expectText('前の湯の花: 「');
+
+  log('おすそわけ湯: 贈る');
+  await P.goto(base + '#spring');
+  await P.locator('.flower').first().dispatchEvent('click');
+  await P.click('#sheet-gift');
+  const giftLink = (await P.textContent('.gift-box .url')).trim();
+  if (!/#gift-[A-Za-z0-9_-]+$/.test(giftLink)) throw new Error('おすそわけのリンクが不正: ' + giftLink);
+  await shot('21c-gift-send');
+  const giftCode = giftLink.split('#gift-')[1];
+
+  log('おすそわけ湯: はじめての人が受け取る');
+  const ctxG = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'ja-JP' });
+  await ctxG.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  const G = await ctxG.newPage();
+  watch(G);
+  await G.goto(base + '#gift-' + giftCode);
+  await G.getByText('湯の花が、ひとつ届きました').waitFor({ timeout: 4000 });
+  await G.getByText('受け取って、のれんをくぐる').waitFor({ timeout: 4000 });
+  if (SHOTS) await G.screenshot({ path: `${SHOTS}/21d-gift-receive.png` });
+  await G.click('#gift-accept');
+  await G.locator('#welcome-noren').waitFor({ timeout: 4000 });
+  const gs = await G.evaluate(() => JSON.parse(localStorage.getItem('ma.v1')).seeds);
+  if (gs.length !== 1 || gs[0].from !== 'gift') throw new Error('おすそわけが池に入らない');
+  await G.goto(base + '#gift-abcdefgh');
+  await G.getByText('湯けむりに消えてしまいました').waitFor({ timeout: 4000 });
+  await ctxG.close();
+
+  log('おすそわけ湯: 宿の人が受け取る');
+  await P.goto(base + '#gift-' + encodeGift({ text: '冬の駅で、白い息が字になった', color: '#e9ebe4', colorName: '白練' }));
+  await expectText('冬の駅で、白い息が字になった');
+  await P.click('#gift-accept');
+  await expectText('おすそわけ', 4000).catch(() => {});
+  const ps = await P.evaluate(() => JSON.parse(localStorage.getItem('ma.v1')).seeds.filter((x) => x.from === 'gift').length);
+  if (ps !== 1) throw new Error('宿の人の池に、おすそわけが入らない');
   await ctxA.close();
 
   // ================= preview（claude.ai の試用版。ファイルは downloads に預ける） =================

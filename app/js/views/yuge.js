@@ -13,7 +13,15 @@ import { bathFor } from '../lib/baths.js';
 import { seedTune } from '../lib/compose.js';
 import { markFresh } from '../selection.js';
 
+// 湯の花の便りから「続きを湧かせる」とき、前の一行を添えておく
+let fromText = null;
+export function yugeFrom(text) {
+  fromText = text;
+}
+
 export function yugeView(root) {
+  const from = fromText;
+  fromText = null;
   const now = new Date();
   const bath = bathFor(now);
   let color = COLORS[1];
@@ -116,7 +124,7 @@ export function yugeView(root) {
       h('div', { class: 'yuge-steam', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i')),
       h('p', { class: 'eyebrow' }, '湯けむり'),
       h('h1', { class: 'yuge-title', tabindex: '-1' }, '立ちのぼってきたものを、断片のまま。'),
-      h('p', { class: 'yuge-odai' }, `今日のお題（使わなくても）: ${bath.odai}`),
+      from ? h('p', { class: 'yuge-odai yuge-from' }, `前の湯の花: 「${from}」── その続きを、ひとこと。`) : h('p', { class: 'yuge-odai' }, `今日のお題（使わなくても）: ${bath.odai}`),
       h('div', { class: 'yuge-field' }, ta, h('span', { class: 'yuge-flower', 'aria-hidden': 'true' })),
       h('div', { class: 'mic-row' }, mic, partial),
       h('div', { class: 'yuge-row' }, h('p', { class: 'eyebrow' }, '色 ', colorName), h('div', { class: 'swatches' }, swatches)),

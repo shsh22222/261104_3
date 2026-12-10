@@ -115,3 +115,44 @@ export function buildICS(times, { appUrl = '', prompts = [], now = new Date(), r
   lines.push('END:VCALENDAR');
   return lines.map(foldLine).join('\r\n') + '\r\n';
 }
+
+/**
+ * 湯の時刻: 毎日決まった時刻に「湯が沸いています」と知らせる、くり返しの予定を一つ。
+ * @param {{hour:number, minute:number, appUrl?:string, now?:Date}} opts
+ */
+export function buildDailyICS({ hour, minute, appUrl = '', now = new Date() }) {
+  const h = Math.max(0, Math.min(23, Math.floor(hour)));
+  const m = Math.max(0, Math.min(59, Math.floor(minute)));
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+  if (start <= now) start.setDate(start.getDate() + 1);
+  const stamp = utcStamp(now);
+  const url = appUrl ? `${appUrl}#home` : '';
+  const summary = '♨ 湯が沸いています';
+  const desc = ['一分だけ、湯に浸かりましょう。', url].filter(Boolean).join('\n\n');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Yu Onsen//Yu no Jikoku//JA',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:ゆ 湯の時刻',
+    'BEGIN:VEVENT',
+    `UID:${stamp}-yu-daily-${pad(h)}${pad(m)}@yu.onsen`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${floating(start)}`,
+    'DURATION:PT5M',
+    'RRULE:FREQ=DAILY',
+    `SUMMARY:${escapeText(summary)}`,
+    `DESCRIPTION:${escapeText(desc)}`,
+    ...(url ? [`URL:${url}`] : []),
+    'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'TRIGGER:PT0S',
+    `DESCRIPTION:${escapeText(summary)}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return lines.map(foldLine).join('\r\n') + '\r\n';
+}

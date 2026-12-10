@@ -2,6 +2,7 @@ import { h, header, ICONS, toast, copyText } from '../ui.js';
 import { go } from '../nav.js';
 import { get, update, addMoment } from '../store.js';
 import { ANCHORS, MAX_ANCHORS } from '../content.js';
+import { yuTimeCard } from './yutime.js';
 
 export function appUrl() {
   return location.origin + location.pathname;
@@ -22,6 +23,7 @@ export function dailyView(root) {
       h('p', { class: 'daily-note' }, 'ホーム画面の真ん中に「ゆ」を置き、SNS は外湯へ。通知を湯止めし、下駄箱をかける。ひとつずつ、整えていきます。'),
       h('div', { class: 'daily-actions' }, h('button', { class: 'btn btn-primary', id: 'daily-shitaku', onclick: () => go('shitaku') }, '支度をする')),
     ),
+    yuTimeCard(),
   );
 
   // 今日のアンカー

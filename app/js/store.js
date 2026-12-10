@@ -39,6 +39,7 @@ function fresh() {
     works: [], // 湯守が仕立てた作品
     locker: [], // 脱衣所で預けた考えごと
     shitaku: [], // 宿入りの支度で、整えたもの
+    flags: {}, // 一度だけの誘い（のれん掛けなど）や、畳んだ扉の開き具合
     lastSeen: 0,
   };
 }
@@ -60,6 +61,7 @@ function read() {
       works: Array.isArray(data.works) ? data.works : [],
       locker: Array.isArray(data.locker) ? data.locker : [],
       shitaku: Array.isArray(data.shitaku) ? data.shitaku : [],
+      flags: data.flags && typeof data.flags === 'object' ? { ...data.flags } : {},
     };
   } catch {
     return fresh();
@@ -84,6 +86,13 @@ export function onChange(fn) {
 }
 
 export const get = () => state;
+
+/** 一度だけの印（のれん掛けの誘いを出した、など）。 */
+export const flag = (k) => !!state.flags?.[k];
+export function setFlag(k, v = true) {
+  state.flags = { ...(state.flags || {}), [k]: v };
+  save();
+}
 export const settings = () => state.settings;
 
 export function setSetting(key, value) {
@@ -139,6 +148,7 @@ export function addSeed(seed) {
     season: seed.season || '',
     part: seed.part || '',
     bath: seed.bath || '',
+    ...(seed.from === 'gift' ? { from: 'gift' } : {}),
   };
   state.seeds.push(s);
   save();

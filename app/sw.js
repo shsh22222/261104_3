@@ -1,7 +1,7 @@
 // オフラインでも開けるように、アプリ本体をキャッシュする。
 // ファイルを追加・変更したら VERSION を上げる（tests/unit/sw.test.mjs が一覧の漏れを検出する）。
 // vendor/（公式 SDK）は、API キーを置いた人だけが使うので、最初に読んだときにキャッシュする。
-const VERSION = 'yu-v2';
+const VERSION = 'yu-v3';
 const FONT_CACHE = 'ma-fonts';
 
 const ASSETS = [
@@ -64,6 +64,12 @@ const ASSETS = [
   './js/views/work.js',
   './js/views/yuge.js',
   './js/views/yumori.js',
+  './js/card.js',
+  './js/install.js',
+  './js/lib/gift.js',
+  './js/lib/today.js',
+  './js/views/gift.js',
+  './js/views/yutime.js',
 ];
 
 self.addEventListener('install', (event) => {

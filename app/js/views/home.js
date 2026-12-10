@@ -4,7 +4,10 @@ import { h, ICONS, toast } from '../ui.js';
 import { bodyFigure, entryRegions } from './body.js';
 import { attachHold, showOutward, showRise } from './presence.js';
 import { go } from '../nav.js';
-import { settings, returnedLocker } from '../store.js';
+import { get, settings, returnedLocker, flag, setFlag } from '../store.js';
+import { pickToday, daysAgo } from '../lib/today.js';
+import { selection } from '../selection.js';
+import { yugeFrom } from './yuge.js';
 import { ENTRIES, YUKAGEN, TIME_BATHS } from '../content.js';
 import { seasonFor } from '../lib/seasons.js';
 import { partOfDay, skyTone } from '../lib/day.js';
@@ -63,6 +66,65 @@ function yukagen() {
   return h('section', { class: 'yukagen', 'aria-label': '湯加減' }, h('p', { class: 'eyebrow' }, '湯加減はいかがですか'), h('div', { class: 'yukagen-row' }, chips), out);
 }
 
+/** 今日の一湯: ホームに置く「次の一歩」は一枚だけ。 */
+function todayCard(tb) {
+  const st = get();
+  const pick = pickToday({ seeds: st.seeds, works: st.works, now: Date.now(), timeBath: tb });
+  if (pick.kind === 'letter') {
+    const s = pick.seed;
+    return h(
+      'section',
+      { class: 'today-card is-letter', id: 'today-letter', style: { '--c': s.color } },
+      h('p', { class: 'eyebrow' }, `湯の花の便り ── ${daysAgo(pick.days)}のあなたから`),
+      h('p', { class: 'today-seed' }, h('span', { class: 'seed-dot', 'aria-hidden': 'true' }), s.text),
+      h(
+        'div',
+        { class: 'today-actions' },
+        h(
+          'button',
+          {
+            class: 'btn btn-small btn-primary',
+            id: 'today-continue',
+            onclick: () => {
+              yugeFrom(s.text);
+              go('yuge');
+            },
+          },
+          '続きを湧かせる',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn-small btn-quiet',
+            id: 'today-yumori',
+            onclick: () => {
+              selection.set([s.id]);
+              selection.setIntent({});
+              go('yumori');
+            },
+          },
+          '湯守に仕立ててもらう',
+        ),
+      ),
+    );
+  }
+  if (pick.kind === 'yuge')
+    return h(
+      'button',
+      { class: 'today-card is-door', id: 'today-yuge', onclick: () => go('yuge') },
+      h('p', { class: 'eyebrow' }, '今日の一湯'),
+      h('strong', null, '湯けむりをすくう'),
+      h('span', null, '浸かったあとに浮かんだものを、ひとことだけ。'),
+    );
+  return h(
+    'button',
+    { class: 'today-card is-door', id: 'today-bath', onclick: () => go(tb.to) },
+    h('p', { class: 'eyebrow' }, '今日の一湯'),
+    h('strong', null, `${tb.name} ── ${tb.title}`),
+    h('span', null, `${tb.min}。いまの時刻に合う湯です。`),
+  );
+}
+
 function door(label, sub, to, cls = '') {
   return h('button', { class: 'door ' + cls, onclick: () => go(to) }, h('span', { class: 'door-label' }, label), h('span', { class: 'door-sub' }, sub));
 }
@@ -116,40 +178,37 @@ export function homeView(root) {
   if (s.minimal) {
     root.append(h('div', { class: 'home home-minimal hold-scope' }, top, h('h1', { class: 'sr-only', tabindex: '-1' }, '湯船'), lockerBanner(), center));
   } else {
-    root.append(
+    const more = h(
+      'details',
+      { class: 'home-more', id: 'home-more', open: flag('homeMore') },
+      h('summary', null, 'ほかの湯'),
+      yukagen(),
       h(
         'div',
-        { class: 'home hold-scope' },
-        top,
-        h('h1', { class: 'sr-only', tabindex: '-1' }, '湯船'),
-        lockerBanner(),
-        center,
-        yukagen(),
-        h(
-          'div',
-          { class: 'doors' },
-          door('脱衣所', '考えごとを預ける', 'datsui', 'is-datsui'),
-          door('蒸し風呂', 'ととのう（3分）', 'totonoi'),
-          door('湯けむり', 'イメージをすくう', 'yuge'),
-          door(tb.name, `${tb.title}（${tb.min}）`, tb.to),
-        ),
-        h(
-          'div',
-          { class: 'side-doors' },
-          h('button', { class: 'side-door', onclick: () => go('practice') }, '湯めぐり'),
-          h('button', { class: 'side-door', onclick: () => go('daily') }, '宿の暮らし'),
-          h('button', { class: 'side-door is-sos', onclick: () => go('sos') }, 'のぼせたら'),
-        ),
-        h(
-          'section',
-          { class: 'season', 'aria-label': '今日の湯' },
-          h('p', { class: 'eyebrow' }, '今日の湯'),
-          h('p', { class: 'season-name' }, h('ruby', null, bath.name, h('rt', null, bath.kana))),
-          h('p', { class: 'season-gloss' }, `${bath.scent}。${bath.special ? bath.special : ''}`),
-          h('p', { class: 'season-gloss season-ko' }, h('ruby', null, season.ko, h('rt', null, season.koKana)), `（七十二候） ${season.gloss}頃。`),
-        ),
+        { class: 'doors' },
+        door('脱衣所', '考えごとを預ける', 'datsui', 'is-datsui'),
+        door('蒸し風呂', 'ととのう（3分）', 'totonoi'),
+        door('湯けむり', 'イメージをすくう', 'yuge'),
+        door(tb.name, `${tb.title}（${tb.min}）`, tb.to),
+      ),
+      h(
+        'div',
+        { class: 'side-doors' },
+        h('button', { class: 'side-door', onclick: () => go('practice') }, '湯めぐり'),
+        h('button', { class: 'side-door', onclick: () => go('daily') }, '宿の暮らし'),
+        h('button', { class: 'side-door is-sos', onclick: () => go('sos') }, 'のぼせたら'),
+      ),
+      h(
+        'section',
+        { class: 'season', 'aria-label': '今日の湯' },
+        h('p', { class: 'eyebrow' }, '今日の湯'),
+        h('p', { class: 'season-name' }, h('ruby', null, bath.name, h('rt', null, bath.kana))),
+        h('p', { class: 'season-gloss' }, `${bath.scent}。${bath.special ? bath.special : ''}`),
+        h('p', { class: 'season-gloss season-ko' }, h('ruby', null, season.ko, h('rt', null, season.koKana)), `（七十二候） ${season.gloss}頃。`),
       ),
     );
+    more.addEventListener('toggle', () => setFlag('homeMore', more.open));
+    root.append(h('div', { class: 'home hold-scope' }, top, h('h1', { class: 'sr-only', tabindex: '-1' }, '湯船'), lockerBanner(), center, todayCard(tb), more));
   }
   return () => {
     detach();

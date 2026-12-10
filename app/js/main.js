@@ -34,6 +34,7 @@ import { yumoriView } from './views/yumori.js';
 import { loungeView } from './views/lounge.js';
 import { workView } from './views/work.js';
 import { shitakuView } from './views/shitaku.js';
+import { giftView } from './views/gift.js';
 
 // immersive: タブバーを隠し、画面いっぱいに使う。browse: 湯冷めを数える一覧の画面
 const ROUTES = {
@@ -78,6 +79,8 @@ function resolve(name) {
   if (m) return { view: (root) => playerView(root, m[1]), immersive: true };
   m = /^work-([a-z0-9]+)$/.exec(name);
   if (m) return { view: (root) => workView(root, m[1]), tab: 'lounge' };
+  m = /^gift-([A-Za-z0-9_-]+)$/.exec(name);
+  if (m) return { view: (root) => giftView(root, m[1]), immersive: true };
   return null;
 }
 
