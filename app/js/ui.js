@@ -107,7 +107,7 @@ export async function copyText(text, fallbackEl) {
 // ---- ファイルとして持ち出す ----
 // PWA ではブラウザのダウンロード。claude.ai のプレビューでは、ページから直接は落とせないので、
 // その場の downloads（見る人が確かめてから保存）に頼む。預けられる拡張子は決まっている。
-const HOST_OK = ['txt', 'json', 'ics'];
+const HOST_OK = ['txt', 'json', 'ics', 'png'];
 let hostFiles = null;
 let hostFilesAsked = false;
 
@@ -170,12 +170,30 @@ export async function saveFile(name, data) {
 export function savedToast(result, savedMsg = '書き出しました。') {
   const msg = {
     saved: savedMsg,
+    shared: null,
     declined: null,
     busy: '少し待ってから、もう一度どうぞ。',
     elsewhere: 'このアプリの中では保存できません。ブラウザかパソコンで開くと保存できます。',
     unavailable: window.__MA_PREVIEW ? 'このプレビューでは、ファイルに書き出せません。' : '書き出せませんでした。',
   }[result];
   if (msg) toast(msg);
+}
+
+/** 画像を持ち出す。スマホでは共有シート（画像として）、ほかは保存。 */
+export async function shareImage(blob, name, title) {
+  if (!blob) return 'unavailable';
+  if (!window.__MA_PREVIEW) {
+    try {
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+        await navigator.share({ files: [file], title });
+        return 'shared';
+      }
+    } catch (e) {
+      if (e?.name === 'AbortError') return 'declined';
+    }
+  }
+  return saveFile(name, blob);
 }
 
 /** 共有シート（なければコピー）。 */

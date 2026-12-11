@@ -15,3 +15,11 @@ export function thenUrl(search) {
   }
   return null;
 }
+
+// 公開している宿（GitHub Pages）。claude.ai の試用版から贈るときは、ここを入口にする。
+export const PUBLIC_URL = 'https://shsh22222.github.io/261104_3/';
+
+/** 人に渡す宿の URL。試用版（アーティファクト）の中の URL は、ほかの人には開けない。 */
+export function shareBase(preview, current) {
+  return preview ? PUBLIC_URL : String(current).split('#')[0];
+}

@@ -1,9 +1,12 @@
 // #work-<id> 作品。読む（縦書き）、聴く（声・旋律）、続きを頼む、持ち出す。
 // 源泉表示: どの湯の花から湧いたかを、いつも作品の下に。湧いたのはあなた、仕立てたのは湯守。
 
-import { h, ICONS, toast, chip, copyText, saveFile, savedToast, canSaveFile, shareText } from '../ui.js';
+import { h, ICONS, toast, chip, copyText, saveFile, savedToast, canSaveFile, shareText, shareImage } from '../ui.js';
+import { renderCard } from '../card.js';
+import { installCard } from '../install.js';
+import { yuTimeCard } from './yutime.js';
 import { go } from '../nav.js';
-import { get, settings, setSetting, updateWork, removeWork } from '../store.js';
+import { get, settings, setSetting, updateWork, removeWork, flag } from '../store.js';
 import { playScore } from '../music.js';
 import { readAloud, canRead } from '../voice.js';
 import { scoreToMidi } from '../lib/midi.js';
@@ -222,12 +225,55 @@ export function workView(root, id) {
     ),
   );
 
+  // ---- 湯札（一枚の絵にして持ち出す）----
+  // 共有シートも保存も、押した瞬間に呼ばないと断られるので、湯札は先に刷っておく
+  let cardBlob = null;
+  const cardReady = renderCard(w).then((b) => (cardBlob = b));
+  const fudaBtn = h(
+    'button',
+    {
+      class: 'btn btn-primary fuda-btn',
+      id: 'work-card',
+      onclick: async () => {
+        const d = new Date(w.t || Date.now());
+        const name = `yu-fuda-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${w.id.slice(0, 6)}.png`;
+        if (cardBlob) {
+          savedToast(await shareImage(cardBlob, name, w.title), '湯札を書き出しました。');
+          return;
+        }
+        fudaBtn.disabled = true;
+        fudaBtn.textContent = '湯札を刷っています…';
+        await cardReady;
+        fudaBtn.disabled = false;
+        fudaBtn.textContent = '湯札にして持ち出す';
+        toast('刷り上がりました。もう一度押すと、持ち出せます。');
+      },
+    },
+    '湯札にして持ち出す',
+  );
+  page.append(h('div', { class: 'fuda-out' }, fudaBtn, h('p', { class: 'fine' }, '季節の湯の色をまとった一枚の絵に。持ち出すのは作品だけ。数字も名前も入りません。')));
+
+  // 一番湯のあとに一度だけ: のれん掛けの誘いと、湯の時刻
+  if (w.ichiban) {
+    const inst = installCard();
+    if (inst) page.append(inst);
+    if (!flag('yuTime')) page.append(yuTimeCard({ compact: true }));
+    page.append(
+      h(
+        'div',
+        { class: 'continue-box' },
+        h('p', { class: 'muted' }, '湯の花がもう少したまったら、湯守（AI）が物語や歌に仕立てます。'),
+        h('button', { class: 'btn', id: 'work-home', onclick: () => go('home') }, '宿に入る'),
+      ),
+    );
+  }
+
   // ---- 持ち出す ----
   const text = isScore ? [w.title, w.score.lyrics.join('\n')].filter(Boolean).join('\n\n') : `${w.title}\n\n${w.body}`;
   const out = h(
     'div',
     { class: 'work-out' },
-    h('button', { class: 'btn btn-small btn-quiet', id: 'work-share', onclick: () => shareText({ title: w.title, text }) }, '分ける'),
+    h('button', { class: 'btn btn-small btn-quiet', id: 'work-share', onclick: () => shareText({ title: w.title, text }) }, '文で分ける'),
     isScore
       ? canSaveFile('x.mid')
         ? h(

@@ -1,7 +1,9 @@
 // #spring 湧 ── 湯の花の池。すくったイメージは、色のついた湯の花になって浮かぶ。古いものほど深く、淡く。
 // 数は出さない。触れると、読める・鳴らせる・湯守に頼める・湯に還せる。
 
-import { h, header, toast, fill } from '../ui.js';
+import { h, header, toast, fill, shareText } from '../ui.js';
+import { giftUrl } from '../lib/gift.js';
+import { shareBase } from '../lib/links.js';
 import { go } from '../nav.js';
 import { get, removeSeed } from '../store.js';
 import { playScore } from '../music.js';
@@ -14,7 +16,7 @@ const SHOW = 60;
 const PART = { morning: '朝', day: '昼', evening: '夕べ', night: '夜' };
 
 export function seedMeta(s) {
-  return [s.colorName, ...(s.tex || []), [s.season, PART[s.part]].filter(Boolean).join('の'), s.ko, relativeDay(s.t)].filter(Boolean).join('・');
+  return [s.from === 'gift' ? 'おすそわけ' : null, s.colorName, ...(s.tex || []), [s.season, PART[s.part]].filter(Boolean).join('の'), s.ko, relativeDay(s.t)].filter(Boolean).join('・');
 }
 
 export function springView(root) {
@@ -172,6 +174,8 @@ export function springView(root) {
       },
       '鳴らす',
     );
+    const giftUrlEl = h('code', { class: 'url' });
+    const giftBox = h('div', { class: 'gift-box', hidden: true }, h('p', { class: 'fine' }, 'この一行と色だけが、リンクに入ります。開かれたかどうかも、返事も、あなたには届きません。'), giftUrlEl);
     sheet = h(
       'div',
       { class: 'sheet', role: 'dialog', 'aria-label': '湯の花' },
@@ -204,6 +208,20 @@ export function springView(root) {
             'button',
             {
               class: 'btn btn-small btn-quiet',
+              id: 'sheet-gift',
+              onclick: () => {
+                const url = giftUrl(shareBase(!!window.__MA_PREVIEW, location.href), s);
+                giftBox.hidden = false;
+                giftUrlEl.textContent = url;
+                shareText({ title: '湯の花のおすそわけ', text: `湯の花を、ひとつ。\n「${s.text}」\n\n${url}` }, giftUrlEl);
+              },
+            },
+            'おすそわけ',
+          ),
+          h(
+            'button',
+            {
+              class: 'btn btn-small btn-quiet',
               onclick: (e) => {
                 const b = e.currentTarget;
                 if (!b.dataset.sure) {
@@ -220,6 +238,7 @@ export function springView(root) {
             '湯に還す',
           ),
         ),
+        giftBox,
         h('button', { class: 'link-btn', onclick: closeSheet }, '閉じる'),
       ),
     );
