@@ -10,6 +10,7 @@ import { decodeGift } from '../lib/gift.js';
 import { seedTune } from '../lib/compose.js';
 import { bathFor } from '../lib/baths.js';
 import { markFresh } from '../selection.js';
+import { inAppNote } from '../install.js';
 
 export function giftView(root, code) {
   const g = decodeGift(code);
@@ -61,6 +62,7 @@ export function giftView(root, code) {
     h('div', { class: 'gift-flower', style: { '--c': g.color } }, h('span', { class: 'sheet-flower', 'aria-hidden': 'true' }), h('p', { class: 'gift-text' }, g.text), g.colorName ? h('p', { class: 'sheet-meta' }, g.colorName) : null),
     h('p', { class: 'muted' }, '誰かが湯に浸かっていたとき、湧いてきた一行です。少し、眺めてみてください。'),
     listen,
+    inAppNote() || '',
     h(
       'div',
       { class: 'exit-actions' },

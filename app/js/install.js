@@ -3,6 +3,7 @@
 
 import { h } from './ui.js';
 import { flag, setFlag } from './store.js';
+import { inAppBrowser } from './lib/links.js';
 
 let deferred = null;
 if (typeof window !== 'undefined') {
@@ -23,8 +24,16 @@ export function shouldOfferInstall() {
   return !window.__MA_PREVIEW && !isStandalone() && !flag('installAsked');
 }
 
+/** ほかのアプリの中で開いている人へ。ここで残しても、あとで見つからなくなるので。 */
+export function inAppNote() {
+  const app = inAppBrowser(navigator.userAgent);
+  if (!app) return null;
+  return h('p', { class: 'inapp-note', role: 'note' }, `いま、${app} の中で開いています。ここにすくった湯の花は、いつものブラウザからは見えません。メニューの「ブラウザで開く」から入りなおすのが、おすすめです。`);
+}
+
 /** 誘いの札。出せないときは null。 */
 export function installCard() {
+  if (inAppBrowser(navigator.userAgent)) return null; // 中の小さなブラウザからは、ホーム画面に置けない
   if (!shouldOfferInstall()) return null;
   const box = h('section', { class: 'install-card', id: 'install-card', 'aria-label': 'ホーム画面に置く' });
   const close = () => {

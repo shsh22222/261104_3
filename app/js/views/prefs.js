@@ -2,7 +2,9 @@
 
 import { h, header, ICONS, toast, saveFile, savedToast } from '../ui.js';
 import { go } from '../nav.js';
-import { settings, setSetting, exportJSON, resetAll, getKey, setKey } from '../store.js';
+import { settings, setSetting, exportJSON, importBackup, isUnsaved, resetAll, getKey, setKey } from '../store.js';
+import { readBackup } from '../lib/backup.js';
+import { cancelCraft } from '../craft.js';
 import { bell, canSpeak, speak, unlockAudio } from '../audio.js';
 import { applyTheme } from '../theme.js';
 import { PACES } from './breath.js';
@@ -113,7 +115,7 @@ function aiSection() {
           { class: 'fine-list' },
           h('li', null, '鍵は、この端末の中だけに置きます。宿帳の書き出しにも含めません。'),
           h('li', null, '頼むときに送るのは、選んだ湯の花と、脱衣所に書いた言葉だけ。送る前に、文面をそのまま見せます。'),
-          h('li', null, 'Claude が混み合っているときは、サーバー側で自動的に代わりのモデルに切り替わることがあります（フォールバック）。'),
+          h('li', null, '選んだモデルが安全上の理由で断ったときは、Anthropic のサーバー側で、代わりのモデルが応えることがあります（フォールバック）。混み合っているときに切り替わる仕組みではありません。'),
           h('li', null, '利用料金は、鍵の持ち主の Anthropic アカウントにかかります。'),
           h('li', null, '共用の端末には、鍵を置かないでください。'),
         ),
@@ -145,6 +147,25 @@ export function prefsView(root) {
     },
   });
 
+  const fileIn = h('input', {
+    type: 'file',
+    id: 'pf-import-file',
+    accept: '.json,application/json',
+    hidden: true,
+    'aria-label': '書き出した宿帳',
+    onchange: async () => {
+      const f = fileIn.files?.[0];
+      fileIn.value = '';
+      if (!f) return;
+      const b = readBackup(await f.text().catch(() => ''));
+      if (!b) {
+        toast('「ゆ」の宿帳ではないようです。書き出した yu-export.json を選んでください。');
+        return;
+      }
+      importBackup(b);
+      toast('宿帳を戻しました。いまあるものは、そのままです。');
+    },
+  });
   const confirmBox = h('div', { class: 'confirm', hidden: true });
   const exportOut = h('pre', { class: 'export', hidden: true });
 
@@ -169,6 +190,7 @@ export function prefsView(root) {
         'div',
         { class: 'prefs' },
         toggle('pf-bell', '鐘の音', 'bell', 'マナーモードでは鳴らない端末があります'),
+        toggle('pf-yuoto', '湯の音', 'yuOto', '指を置いて浸かっているあいだだけ、小さく鳴ります'),
         h('label', { class: 'pref', for: 'pf-volume' }, h('span', { class: 'pref-text' }, h('span', { class: 'pref-label' }, '音量')), vol),
         h('div', { class: 'pref' }, h('span', { class: 'pref-text' }, h('span', { class: 'pref-label' }, '鐘を試す')), h('button', { class: 'btn btn-small btn-quiet', onclick: () => (unlockAudio(), bell('bowl')) }, '鳴らす')),
         toggle('pf-voice', '声のガイド', 'voice', canSpeak() ? '端末の読み上げ機能を使います' : 'この端末では使えません'),
@@ -205,6 +227,8 @@ export function prefsView(root) {
       'section',
       { class: 'group' },
       h('h2', { class: 'group-title' }, '宿帳', h('span', { class: 'group-note' }, 'すべてこの端末の中だけにあります')),
+      isUnsaved() ? h('p', { class: 'error-line', role: 'alert' }, 'いま、宿帳に書き込めていません。書き出して、控えを取ってください。') : null,
+      h('p', { class: 'fine' }, '機種を替えるときや、ブラウザの記録を消す前に、書き出しておいてください。新しい端末で「戻す」と、湯の花と作品が帰ってきます。'),
       h(
         'div',
         { class: 'daily-actions' },
@@ -221,6 +245,8 @@ export function prefsView(root) {
           },
           '書き出す',
         ),
+        h('button', { class: 'btn btn-quiet', id: 'pf-import', onclick: () => fileIn.click() }, '戻す'),
+        fileIn,
         h(
           'button',
           {
@@ -238,6 +264,7 @@ export function prefsView(root) {
                     {
                       class: 'btn btn-danger-solid',
                       onclick: () => {
+                        cancelCraft();
                         resetAll();
                         applyTheme();
                         toast('すべて消去しました');

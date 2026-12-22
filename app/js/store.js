@@ -3,6 +3,7 @@
 // 保存の鍵は「間 MA」の頃から変えていない（以前の設定や星を引き継ぐため）。
 
 import { pruneMoments } from './lib/sky.js';
+import { mergeById } from './lib/backup.js';
 
 const KEY = 'ma.v1';
 const API_KEY = 'yu.apikey'; // API キーは宿帳と別にしまう。書き出しにも含めない。
@@ -11,6 +12,7 @@ const DAY = 86400000;
 
 export const DEFAULT_SETTINGS = {
   bell: true,
+  yuOto: true, // 浸かっているあいだの、湯の音
   volume: 0.7,
   voice: true,
   voiceRate: 0.9,
@@ -40,6 +42,7 @@ function fresh() {
     locker: [], // 脱衣所で預けた考えごと
     shitaku: [], // 宿入りの支度で、整えたもの
     flags: {}, // 一度だけの誘い（のれん掛けなど）や、畳んだ扉の開き具合
+    order: null, // 仕立ての途中の頼みごと（宿が閉じても、もう一度頼めるように）
     lastSeen: 0,
   };
 }
@@ -62,6 +65,7 @@ function read() {
       locker: Array.isArray(data.locker) ? data.locker : [],
       shitaku: Array.isArray(data.shitaku) ? data.shitaku : [],
       flags: data.flags && typeof data.flags === 'object' ? { ...data.flags } : {},
+      order: data.order && Array.isArray(data.order.ids) ? data.order : null,
     };
   } catch {
     return fresh();
@@ -70,12 +74,44 @@ function read() {
 
 let state = read();
 const listeners = new Set();
+let unsaved = false;
+let onUnsaved = null;
+
+/** 宿帳に書き込めなかったとき（容量がいっぱい、プライベートブラウズなど）に、一度だけ知らせる。 */
+export function whenUnsaved(fn) {
+  onUnsaved = fn;
+}
+export const isUnsaved = () => unsaved;
+
+// 同じ宿を二つのタブで開いているとき、あとから書いたほうが、もう片方の湯の花を消さないように
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY) return;
+    state = read();
+    listeners.forEach((fn) => fn(state));
+  });
+}
+
+let asked = false;
+/** 端末の掃除で消されにくくしてもらう（対応している端末だけ。はじめて何かを残したときに一度）。 */
+function askPersist() {
+  if (asked) return;
+  asked = true;
+  try {
+    navigator.storage?.persist?.().catch(() => {});
+  } catch {
+    /* noop */
+  }
+}
 
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
+    unsaved = false;
   } catch {
-    /* 保存できなくても動き続ける */
+    // 保存できなくても動き続ける。ただし、黙ってはいない
+    if (!unsaved) setTimeout(() => onUnsaved?.());
+    unsaved = true;
   }
   listeners.forEach((fn) => fn(state));
 }
@@ -152,6 +188,7 @@ export function addSeed(seed) {
   };
   state.seeds.push(s);
   save();
+  askPersist();
   return s;
 }
 
@@ -242,7 +279,15 @@ export function touchSeen(now = Date.now()) {
 }
 
 export function exportJSON() {
-  return JSON.stringify({ exportedAt: new Date().toISOString(), app: 'ゆ', ...state }, null, 2);
+  return JSON.stringify({ exportedAt: new Date().toISOString(), app: 'ゆ', ...state, order: undefined }, null, 2);
+}
+
+/** 書き出した宿帳を戻す。いまあるものは消さず、足りないものだけを足す。 */
+export function importBackup(b) {
+  state.seeds = mergeById(state.seeds, b.seeds);
+  state.works = mergeById(state.works, b.works);
+  state.locker = mergeById(state.locker, b.locker);
+  save();
 }
 
 export function resetAll() {

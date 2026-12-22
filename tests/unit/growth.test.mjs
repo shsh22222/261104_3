@@ -34,22 +34,28 @@ test('おすそわけ: 長すぎる一行は切り、おかしなものは受け
 
 test('おすそわけ: リンクは宿の URL の # の後ろに入る', () => {
   const url = giftUrl('https://example.com/yu/#home', { text: '雨', color: '#2f4f79' });
-  assert.match(url, /^https:\/\/example\.com\/yu\/#gift-[A-Za-z0-9_-]+$/);
+  assert.match(url, /^https:\/\/example\.com\/yu\/\?openExternalBrowser=1#gift-[A-Za-z0-9_-]+$/);
   assert.equal(shareBase(true, 'https://claude.ai/x#a'), PUBLIC_URL);
   assert.equal(shareBase(false, 'https://example.com/yu/#home'), 'https://example.com/yu/');
 });
 
 test('今日の一湯: 3日以上前の湯の花があれば便り、なければ湯けむりか時刻の湯', () => {
-  const now = new Date(2026, 11, 10, 21).getTime();
+  const now = new Date(2026, 11, 11, 21).getTime();
   const tb = { name: '寝湯' };
   assert.deepEqual(pickToday({ seeds: [], works: [], now, timeBath: tb }), { kind: 'yuge' });
   const fresh = [{ id: 'a', t: now - DAY, text: '新しい' }];
   assert.deepEqual(pickToday({ seeds: fresh, works: [], now, timeBath: tb }), { kind: 'bath', bath: tb });
   const old = [...fresh, { id: 'b', t: now - (LETTER_DAYS + 2) * DAY, text: '古い' }];
+  // 便りは一日おき（2026-12-11 は届く日、翌日は届かない日）
   const p = pickToday({ seeds: old, works: [], now, timeBath: tb });
   assert.equal(p.kind, 'letter');
   assert.equal(p.seed.id, 'b');
   assert.equal(p.days, LETTER_DAYS + 2);
+  assert.equal(pickToday({ seeds: old, works: [], now: now + DAY, timeBath: tb }).kind, 'bath');
+  assert.equal(pickToday({ seeds: old, works: [], now: now + 2 * DAY, timeBath: tb }).kind, 'letter');
+  // おすそわけは、昔の自分からの便りにはしない
+  const gifted = [{ id: 'g', t: now - 9 * DAY, text: 'もらった', from: 'gift' }];
+  assert.equal(pickToday({ seeds: gifted, works: [], now, timeBath: tb }).kind, 'bath');
   // 同じ日は同じ便り
   const many = [0, 1, 2, 3].map((i) => ({ id: 'o' + i, t: now - (10 + i) * DAY, text: String(i) }));
   assert.equal(pickToday({ seeds: many, now, timeBath: tb }).seed.id, pickToday({ seeds: many, now: now + 3600000, timeBath: tb }).seed.id);

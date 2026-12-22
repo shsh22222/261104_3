@@ -88,7 +88,7 @@ export function breathView(root) {
     const o = orb('orb-breath');
     const label = h('p', { class: 'breath-label', 'aria-live': 'polite' });
     const hint = h('p', { class: 'breath-hint' }, 'ただ、一つの呼吸を感じます。');
-    stage.append(h('div', { class: 'orb-wrap' }, o), label, hint);
+    stage.append(h('h1', { class: 'sr-only', tabindex: '-1' }, '意識的な一呼吸'), h('div', { class: 'orb-wrap' }, o), label, hint);
     stop = runBreath(o, label, {
       onDone: () => {
         addMoment('breath');

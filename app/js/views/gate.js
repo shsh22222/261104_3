@@ -18,7 +18,7 @@ export function gateView(root) {
   const label = h('p', { class: 'breath-label', 'aria-live': 'polite' });
   stage.append(
     h('div', { class: 'geta-box', 'aria-hidden': 'true' }, h('span'), h('span'), h('span', { class: 'is-mine' }), h('span')),
-    h('p', { class: 'gate-eyebrow' }, '下駄箱'),
+    h('h1', { class: 'gate-eyebrow', tabindex: '-1' }, '下駄箱'),
     h('div', { class: 'orb-wrap' }, o),
     label,
     h('p', { class: 'breath-hint' }, '出かける前に、一呼吸だけ。'),

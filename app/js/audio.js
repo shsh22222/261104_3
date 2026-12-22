@@ -98,6 +98,105 @@ export function bell(kind = 'bowl') {
   }
 }
 
+// ---- 湯の音 ----
+// 指を置いて浸かっているあいだだけ、小さく鳴る。源泉がかけ流される音と、ときどきの雫。
+
+let noiseBuf = null;
+function noise(c) {
+  if (noiseBuf && noiseBuf.sampleRate === c.sampleRate) return noiseBuf;
+  const n = c.sampleRate * 4;
+  noiseBuf = c.createBuffer(1, n, c.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  let b = 0;
+  for (let i = 0; i < n; i++) {
+    b = b * 0.96 + (Math.random() * 2 - 1) * 0.28;
+    d[i] = b;
+  }
+  // つなぎ目を、なめらかに
+  const f = Math.floor(c.sampleRate * 0.2);
+  for (let i = 0; i < f; i++) d[i] = (d[i] * i + d[n - f + i] * (f - i)) / f;
+  return noiseBuf;
+}
+
+/** 湯の音を鳴らしはじめる。返り値を呼ぶと、ゆっくり止む。 */
+export function bathSound() {
+  const s = settings();
+  const c = s.yuOto ? getCtx() : null;
+  if (!c) return () => {};
+  if (c.state === 'suspended') c.resume().catch(() => {});
+  let stopped = false;
+  let timer = null;
+  const now = c.currentTime;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0.0001, now);
+  out.gain.exponentialRampToValueAtTime(Math.max(0.0002, s.volume * 0.17), now + 3);
+  out.connect(c.destination);
+  const nodes = [];
+  // 低くゆれる湯の面と、湯口から落ちる細い流れ
+  for (const [type, freq, q, gain, rate, lfo, depth] of [
+    ['lowpass', 420, 0.4, 0.3, 0.7, 0.11, 0.1],
+    ['bandpass', 1250, 0.7, 0.13, 1, 0.23, 0.045],
+  ]) {
+    const src = c.createBufferSource();
+    src.buffer = noise(c);
+    src.loop = true;
+    src.loopEnd = src.buffer.duration - 0.2;
+    src.playbackRate.value = rate;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = c.createGain();
+    g.gain.value = gain;
+    const o = c.createOscillator();
+    o.frequency.value = lfo;
+    const d = c.createGain();
+    d.gain.value = depth;
+    o.connect(d).connect(g.gain);
+    src.connect(f).connect(g).connect(out);
+    src.start(now);
+    o.start(now);
+    nodes.push(src, o);
+  }
+  const drip = () => {
+    if (stopped) return;
+    const t = c.currentTime + 0.02;
+    const f0 = 620 + Math.random() * 520;
+    for (const [dt, a] of [
+      [0, 0.2],
+      [0.19, 0.07],
+      [0.41, 0.028],
+    ]) {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.frequency.setValueAtTime(f0, t + dt);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.7, t + dt + 0.07);
+      g.gain.setValueAtTime(0.0001, t + dt);
+      g.gain.exponentialRampToValueAtTime(a, t + dt + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.17);
+      o.connect(g).connect(out);
+      o.start(t + dt);
+      o.stop(t + dt + 0.2);
+    }
+    timer = setTimeout(drip, 3500 + Math.random() * 6500);
+  };
+  timer = setTimeout(drip, 3800);
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(timer);
+    try {
+      const t = c.currentTime;
+      out.gain.cancelScheduledValues(t);
+      out.gain.setTargetAtTime(0.0001, t, 0.6);
+      nodes.forEach((n) => n.stop(t + 3.5));
+      setTimeout(() => out.disconnect(), 4000);
+    } catch {
+      /* noop */
+    }
+  };
+}
+
 // ---- 声（端末の読み上げ）----
 
 let jaVoice = null;

@@ -14,6 +14,7 @@ import { INSTRUMENTS, SCALES, scoreSeconds } from '../lib/compose.js';
 import { serials } from '../lib/works.js';
 import { mdhm } from '../lib/day.js';
 import { selection } from '../selection.js';
+import { clearCraft } from '../craft.js';
 
 const VIA = {
   artifact: 'この場の Claude',
@@ -44,6 +45,11 @@ export function workView(root, id) {
   if (!w) {
     root.append(h('div', { class: 'page' }, h('h1', { class: 'page-title', tabindex: '-1' }, 'この作品は、もう見当たりません。'), h('p', { class: 'muted' }, '手放したか、別の端末で仕立てたものかもしれません。'), h('button', { class: 'btn', onclick: () => go('lounge') }, '湯上がり処へ')));
     return () => {};
+  }
+
+  if (w.fresh) {
+    updateWork(w.id, { fresh: false });
+    clearCraft();
   }
 
   const isScore = (w.kind === 'song' || w.kind === 'tune') && w.score;

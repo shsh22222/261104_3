@@ -11,7 +11,7 @@
   --line-strong: #2e404d;
   --fg: #dbe4e7;
   --muted: #8d9da7;
-  --faint: #66767f;
+  --faint: #7f909a;
   --accent: #cfa962;
   --accent-soft: rgba(207, 169, 98, 0.13);
   --on-accent: #17120a;
@@ -61,7 +61,7 @@
     --line-strong: #afbdc5;
     --fg: #15212a;
     --muted: #4b5b66;
-    --faint: #6f7e88;
+    --faint: #566672;
     --accent: #85601c;
     --accent-soft: rgba(133, 96, 28, 0.1);
     --on-accent: #fff8e8;
@@ -98,7 +98,7 @@
   --line-strong: #afbdc5;
   --fg: #15212a;
   --muted: #4b5b66;
-  --faint: #6f7e88;
+  --faint: #566672;
   --accent: #85601c;
   --accent-soft: rgba(133, 96, 28, 0.1);
   --on-accent: #fff8e8;
@@ -1629,16 +1629,6 @@ mark {
   background: var(--accent);
 }
 
-/* ---------- いまの光（時刻に応じて、ホームの背後ににじむ） ---------- */
-.home::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  height: 78vh;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(70% 55% at 50% 24%, var(--now-glow, transparent), transparent 72%);
-}
 
 /* ---------- 指を置く ---------- */
 .orb-btn {
@@ -2121,16 +2111,6 @@ body.holding .figure:not([data-temp]) .spark {
 .figure-btn {
   position: relative;
 }
-.steam-rise {
-  position: absolute;
-  left: 50%;
-  top: -8px;
-  width: 90px;
-  height: 70px;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.steam-rise i,
 .yuge-steam i,
 .rise-steam span {
   position: absolute;
@@ -2141,20 +2121,6 @@ body.holding .figure:not([data-temp]) .spark {
   background: radial-gradient(closest-side, var(--steam), transparent);
   filter: blur(4px);
   opacity: 0;
-}
-.steam-rise i:nth-child(1) {
-  left: 10px;
-}
-.steam-rise i:nth-child(2) {
-  left: 36px;
-  animation-delay: 1.2s !important;
-}
-.steam-rise i:nth-child(3) {
-  left: 62px;
-  animation-delay: 2.4s !important;
-}
-body.holding .steam-rise i {
-  animation: yu-steam 3.6s ease-out infinite;
 }
 @keyframes yu-steam {
   0% {
@@ -3052,7 +3018,7 @@ body.holding .steam-rise i {
   font-family: var(--f-display);
   font-size: var(--t-2);
   line-height: 1.8;
-  color: var(--faint);
+  color: var(--muted);
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%);
   mask-image: linear-gradient(180deg, transparent, #000 40%);
 }
@@ -3586,7 +3552,6 @@ body.holding .steam-rise i {
   .pool-surface,
   .flower,
   .noren-panel,
-  .steam-rise i,
   .yuge-steam i,
   .rise-steam span,
   .figure .spark {
@@ -3814,4 +3779,206 @@ body.holding .steam-rise i {
   .home-more > summary::after {
     transition: none;
   }
+}
+
+/* =====================================================================
+   湯船の景色（第6回専門家会議）
+   ===================================================================== */
+.scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+body.has-scene.holding::after {
+  opacity: 0;
+}
+/* 湯は画面全体に満ちるので、図の中の湯面は出さない */
+body.has-scene .figure .water {
+  display: none;
+}
+/* 重なりが濃く見えないよう、かたちは一枚の色で塗ってから、まとめて薄くする */
+.figure .silhouette .person {
+  fill: var(--person);
+  opacity: var(--person-a);
+}
+.figure .person > * {
+  stroke: none;
+}
+.figure .silhouette ellipse,
+.figure .silhouette path {
+  stroke: none;
+}
+:root {
+  --person: #dbe4e7;
+  --person-a: 0.12;
+}
+body.has-scene {
+  --person-a: 0.24;
+}
+:root[data-theme="light"] {
+  --person: #1d3441;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --person: #1d3441;
+  }
+}
+/* 景色の上に広げる札は、地の色を敷く */
+body.has-scene .home-more[open] {
+  padding: 0 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+body.has-scene .home-more > summary {
+  color: var(--fg);
+}
+body.has-scene .today-card {
+  background-color: var(--surface);
+}
+.rise {
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.figure-btn {
+  width: min(48vw, 200px, max(116px, 31dvh));
+}
+body.has-scene .hold-line {
+  text-shadow: 0 0 14px var(--bg), 0 0 5px var(--bg);
+}
+body.has-scene .hold-hint,
+body.has-scene .entry-link,
+body.has-scene .home-ko,
+body.has-scene .home-date {
+  color: var(--fg);
+}
+body.has-scene .home-ko {
+  opacity: 0.85;
+}
+
+/* ---------- 開くまでのひとこま（js が届く前） ---------- */
+.boot {
+  display: grid;
+  place-items: center;
+  min-height: 70dvh;
+  font-family: var(--f-display);
+  font-size: 64px;
+  color: var(--muted);
+}
+
+/* ---------- 湯守の仕立て ---------- */
+.yumori.is-busy > :not(.yumori-ask),
+.yumori.is-busy .yumori-ask > :not(.yumori-work) {
+  display: none;
+}
+.send-box .yumori-row:first-of-type {
+  margin-top: 0;
+}
+.today-card.is-brewing {
+  border-style: dashed;
+}
+.today-card.is-brewing strong {
+  animation: rest-glow-text 5s ease-in-out infinite;
+}
+@keyframes rest-glow-text {
+  50% {
+    opacity: 0.6;
+  }
+}
+.today-card.is-done {
+  border-color: var(--c);
+}
+.inapp-note {
+  max-width: 24em;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--t-2);
+  text-align: left;
+}
+
+/* ---------- 触れやすさ ---------- */
+.flower::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+input[type="range"] {
+  min-height: 44px;
+}
+.gate-eyebrow {
+  margin: 0;
+  font-weight: 400;
+}
+.side-doors {
+  gap: 4px 0;
+}
+.side-door {
+  padding-inline: 8px;
+}
+.side-door + .side-door::before {
+  margin-right: 8px;
+}
+.home-more .doors {
+  margin-top: 14px;
+}
+.list-row .bath-tag {
+  width: 5.9em;
+}
+
+/* ---------- 湯の花の池 ---------- */
+.pool {
+  aspect-ratio: 1 / 1.08;
+  border-radius: 44% 38% 46% 36% / 32% 38% 30% 36%;
+}
+.pool-surface {
+  inset: 0;
+  background:
+    radial-gradient(42% 9% at 34% 17%, rgba(255, 255, 255, 0.1), transparent),
+    radial-gradient(30% 6% at 68% 27%, rgba(255, 255, 255, 0.07), transparent),
+    radial-gradient(38% 8% at 44% 41%, rgba(255, 255, 255, 0.05), transparent);
+  animation: yu-sway 9s ease-in-out infinite alternate;
+}
+@keyframes yu-sway {
+  from {
+    transform: translateX(-5%);
+  }
+  to {
+    transform: translateX(5%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-card.is-brewing strong {
+    animation: none;
+  }
+}
+
+/* ---------- 昼の画面の、色のある文字と白い湯の花 ---------- */
+:root[data-theme="light"] {
+  --hot: #a34d25;
+  --cold: #27688f;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --hot: #a34d25;
+    --cold: #27688f;
+  }
+}
+.seed-dot {
+  outline: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
+}
+
+/* ---------- のれんの向こうの景色 ---------- */
+body.has-scene .welcome-lead,
+body.has-scene .welcome .fine,
+body.has-scene .welcome .link-btn,
+body.has-scene .welcome-step {
+  color: var(--fg);
 }

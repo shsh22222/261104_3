@@ -1,11 +1,11 @@
 // ゆ — スマホを、温泉にする。
 // 画面の振り分け、のれん（しばらくぶりに開いたとき）、湯冷め（一覧に長くいるとき）。
 
-import { get, settings, touchSeen } from './store.js';
+import { get, settings, touchSeen, whenUnsaved } from './store.js';
 import { unlockAudio, stopSpeech, bell } from './audio.js';
 import { applyTheme } from './theme.js';
 import { TABS, currentRoute, rememberTab, setRenderHook } from './nav.js';
-import { h, warmFiles } from './ui.js';
+import { h, warmFiles, toast } from './ui.js';
 import { warmAI } from './ai.js';
 import { warmVoice } from './voice.js';
 import { bathFor } from './lib/baths.js';
@@ -256,12 +256,18 @@ window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true 
 
 document.documentElement.style.setProperty('--yu-water', bathFor(new Date()).water);
 applyTheme();
+whenUnsaved(() => toast('宿帳に書き込めません。端末の空きがないか、プライベートブラウズかもしれません。帳場から書き出しておけます。'));
 warmAI();
 warmVoice();
 warmFiles();
 render();
 maybeNoren();
 touchSeen();
+
+// 書体は、画面が出てから。回線が遅くても、先に湯船が見えるように（それまでは端末の明朝とゴシック）
+if (!window.__MA_PREVIEW) {
+  document.head.append(h('link', { rel: 'stylesheet', href: document.querySelector('meta[name="yu-fonts"]').content }));
+}
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {

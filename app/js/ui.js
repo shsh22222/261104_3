@@ -35,7 +35,8 @@ export function fill(el, ...children) {
 }
 
 let toastTimer = null;
-export function toast(msg) {
+/** ひとことの知らせ。長い文は、読み終わるまで置いておく。 */
+export function toast(msg, ms = Math.max(2800, String(msg).length * 130)) {
   const el = document.getElementById('toast');
   if (!el) return;
   el.textContent = msg;
@@ -47,7 +48,7 @@ export function toast(msg) {
   toastTimer = setTimeout(() => {
     el.classList.remove('show');
     setTimeout(() => (el.hidden = true), 400);
-  }, 2800);
+  }, ms);
 }
 
 /** 画面上部のタイトル行。 */
@@ -179,13 +180,15 @@ export function savedToast(result, savedMsg = '書き出しました。') {
   if (msg) toast(msg);
 }
 
-/** 画像を持ち出す。スマホでは共有シート（画像として）、ほかは保存。 */
-export async function shareImage(blob, name, title) {
-  if (!blob) return 'unavailable';
-  if (!window.__MA_PREVIEW) {
+const onPhone = () => /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/** 持ち出す。スマホでは共有シート（ホーム画面から開いた iPhone では、ふつうのダウンロードが効かないため）、ほかは保存。 */
+export async function shareFile(data, name, type, title) {
+  if (!data) return 'unavailable';
+  if (!window.__MA_PREVIEW && onPhone()) {
     try {
-      const file = new File([blob], name, { type: 'image/png' });
-      if (navigator.canShare?.({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+      const file = new File([data], name, { type });
+      if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title });
         return 'shared';
       }
@@ -193,8 +196,9 @@ export async function shareImage(blob, name, title) {
       if (e?.name === 'AbortError') return 'declined';
     }
   }
-  return saveFile(name, blob);
+  return saveFile(name, data);
 }
+export const shareImage = (blob, name, title) => shareFile(blob, name, 'image/png', title);
 
 /** 共有シート（なければコピー）。 */
 export async function shareText({ title, text }, fallbackEl) {

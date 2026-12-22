@@ -1,16 +1,18 @@
 // #home 湯船。指を置くと、湯が足もとから満ちる。上がったら「何か、立ちのぼってきましたか」。
 
-import { h, ICONS, toast } from '../ui.js';
+import { h, ICONS, toast, fill } from '../ui.js';
 import { bodyFigure, entryRegions } from './body.js';
+import { mountScene, figureLines } from '../scene.js';
 import { attachHold, showOutward, showRise } from './presence.js';
 import { go } from '../nav.js';
-import { get, settings, returnedLocker, flag, setFlag } from '../store.js';
+import { get, settings, update, returnedLocker, flag, setFlag } from '../store.js';
+import { craftJob, onCraft, clearCraft, leftOrder } from '../craft.js';
 import { pickToday, daysAgo } from '../lib/today.js';
 import { selection } from '../selection.js';
 import { yugeFrom } from './yuge.js';
 import { ENTRIES, YUKAGEN, TIME_BATHS } from '../content.js';
 import { seasonFor } from '../lib/seasons.js';
-import { partOfDay, skyTone } from '../lib/day.js';
+import { partOfDay } from '../lib/day.js';
 import { bathFor } from '../lib/baths.js';
 
 function lockerBanner() {
@@ -66,8 +68,83 @@ function yukagen() {
   return h('section', { class: 'yukagen', 'aria-label': '湯加減' }, h('p', { class: 'eyebrow' }, '湯加減はいかがですか'), h('div', { class: 'yukagen-row' }, chips), out);
 }
 
+/** 湯守の仕立ての様子（仕立て中・できた・できなかった・途中で宿が閉じた）。なければ null。 */
+function craftCard() {
+  const job = craftJob();
+  if (job?.status === 'busy')
+    return h(
+      'button',
+      { class: 'today-card is-door is-brewing', id: 'today-brewing', onclick: () => go('yumori') },
+      h('p', { class: 'eyebrow' }, '湯守'),
+      h('strong', null, '仕立てています…'),
+      h('span', null, '浸かって、お待ちください。離れても、仕立ては続きます。'),
+    );
+  if (job?.status === 'failed')
+    return h('button', { class: 'today-card is-door', id: 'today-failed', onclick: () => go('yumori') }, h('p', { class: 'eyebrow' }, '湯守'), h('strong', null, '仕立てられませんでした'), h('span', null, job.error));
+  const done = get().works.filter((w) => w.fresh).at(-1);
+  if (done)
+    return h(
+      'button',
+      {
+        class: 'today-card is-door is-done',
+        id: 'today-done',
+        style: { '--c': done.source?.[0]?.color || '#7aa6a1' },
+        onclick: () => {
+          clearCraft();
+          go('work-' + done.id);
+        },
+      },
+      h('p', { class: 'eyebrow' }, '仕立てあがりました'),
+      h('strong', null, done.title || '無題'),
+      h('span', null, '湯上がりに、どうぞ。'),
+    );
+  const left = leftOrder();
+  if (left) {
+    const drop = () => update((st) => (st.order = null));
+    return h(
+      'section',
+      { class: 'today-card', id: 'today-left' },
+      h('p', { class: 'eyebrow' }, '湯守'),
+      h('strong', null, '仕立ての途中で、宿が閉じました'),
+      h('span', null, '頼んだ湯の花は、覚えています。'),
+      h(
+        'div',
+        { class: 'today-actions' },
+        h(
+          'button',
+          {
+            class: 'btn btn-small btn-primary',
+            id: 'today-again',
+            onclick: () => {
+              selection.set(left.ids);
+              selection.setIntent({ form: left.form, tone: left.tone, length: left.length, serialId: left.serialId });
+              drop();
+              go('yumori');
+            },
+          },
+          'もう一度頼む',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn-small btn-quiet',
+            onclick: (e) => {
+              drop();
+              e.currentTarget.closest('.today-card').remove();
+            },
+          },
+          'いまはいい',
+        ),
+      ),
+    );
+  }
+  return null;
+}
+
 /** 今日の一湯: ホームに置く「次の一歩」は一枚だけ。 */
 function todayCard(tb) {
+  const craft = craftCard();
+  if (craft) return craft;
   const st = get();
   const pick = pickToday({ seeds: st.seeds, works: st.works, now: Date.now(), timeBath: tb });
   if (pick.kind === 'letter') {
@@ -134,19 +211,20 @@ export function homeView(root) {
   const s = settings();
   const season = seasonFor(now);
   const bath = bathFor(now);
-  root.style.setProperty('--now-glow', skyTone(now).glow);
 
   const entry = ENTRIES.find((e) => e.id === s.bodyEntry) || ENTRIES[0];
   const fig = bodyFigure('resting');
   fig.light(entryRegions(entry.id));
   const line = h('p', { class: 'hold-line', 'aria-live': 'polite' });
   const hint = h('p', { class: 'hold-hint' }, '指を置いて、湯に浸かる');
-  const orbBtn = h('button', { class: 'figure-btn', 'aria-label': '指を置く（長押し）。湯に浸かり、体の内側を感じる' }, fig.el, h('span', { class: 'steam-rise', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
+  const orbBtn = h('button', { class: 'figure-btn', 'aria-label': '指を置く（長押し）。湯に浸かり、体の内側を感じる' }, fig.el);
   const entryLink = h('button', { class: 'entry-link', onclick: () => go('body-entry') }, `入口: ${entry.label}`);
   let closeAfter = () => {};
+  let scene = null;
   const detach = attachHold(orbBtn, {
     figure: fig,
     line,
+    scene: { setLevel: (v, sec) => scene?.setLevel(v, sec) },
     onTap: () => toast('指を置いたまま、待ってみてください。'),
     onRelease: (held) => {
       if (held <= 2500) return;
@@ -175,8 +253,20 @@ export function homeView(root) {
   const center = h('div', { class: 'home-center hold-keep' }, orbBtn, line, h('div', { class: 'hold-meta' }, hint, entryLink));
   const tb = TIME_BATHS[partOfDay(now)];
 
+  // 仕立ての様子が変わったら、札だけを掛けかえる（書きかけの途中の文字では、掛けかえない）
+  const slot = h('div', { class: 'today-slot', 'aria-live': 'polite' });
+  let shown = '';
+  const drawSlot = () => {
+    const st = craftJob()?.status || '';
+    if (st === shown && slot.childElementCount) return;
+    shown = st;
+    fill(slot, s.minimal ? craftCard() : todayCard(tb));
+  };
+  drawSlot();
+  const offCraft = onCraft(drawSlot);
+
   if (s.minimal) {
-    root.append(h('div', { class: 'home home-minimal hold-scope' }, top, h('h1', { class: 'sr-only', tabindex: '-1' }, '湯船'), lockerBanner(), center));
+    root.append(h('div', { class: 'home home-minimal hold-scope' }, top, h('h1', { class: 'sr-only', tabindex: '-1' }, '湯船'), lockerBanner(), center, slot));
   } else {
     const more = h(
       'details',
@@ -208,10 +298,13 @@ export function homeView(root) {
       ),
     );
     more.addEventListener('toggle', () => setFlag('homeMore', more.open));
-    root.append(h('div', { class: 'home hold-scope' }, top, h('h1', { class: 'sr-only', tabindex: '-1' }, '湯船'), lockerBanner(), center, todayCard(tb), more));
+    root.append(h('div', { class: 'home hold-scope' }, top, h('h1', { class: 'sr-only', tabindex: '-1' }, '湯船'), lockerBanner(), center, slot, more));
   }
+  scene = mountScene(figureLines(fig.el), { date: now });
   return () => {
     detach();
     closeAfter();
+    offCraft();
+    scene.destroy();
   };
 }

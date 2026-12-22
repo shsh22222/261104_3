@@ -1,4 +1,4 @@
-import { h, header, ICONS, toast, closeButton, exitRitual, saveFile, savedToast } from '../ui.js';
+import { h, header, ICONS, toast, closeButton, exitRitual, shareFile, savedToast } from '../ui.js';
 import { go, back } from '../nav.js';
 import { planBells, buildICS } from '../lib/ics.js';
 import { INQUIRIES, BELL_ANSWERS } from '../content.js';
@@ -65,25 +65,7 @@ export function bellsView(root) {
     const ics = buildICS(times, { appUrl: appUrl(), prompts: INQUIRIES });
     const first = times.slice(0, 4).map((t) => `${t.getMonth() + 1}/${t.getDate()} ${hhmm(t)}`);
     preview.textContent = `${times.length}回の鐘をつくりました。最初は ${first.join('、')} …`;
-    if (window.__MA_PREVIEW) {
-      savedToast(await saveFile('yu-bells.ics', ics), '鐘の予定を書き出しました。カレンダーで開いてください。');
-      return;
-    }
-    const file = new File([ics], 'yu-bells.ics', { type: 'text/calendar' });
-    try {
-      if (navigator.canShare?.({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
-        await navigator.share({ files: [file], title: 'ゆ 鐘' });
-        return;
-      }
-    } catch {
-      /* 共有をやめた場合などはダウンロードへ */
-    }
-    const url = URL.createObjectURL(file);
-    const a = h('a', { href: url, download: 'yu-bells.ics' });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    savedToast(await shareFile(ics, 'yu-bells.ics', 'text/calendar', 'ゆ 鐘'), '鐘の予定を書き出しました。カレンダーで開いてください。');
   });
 
   root.append(

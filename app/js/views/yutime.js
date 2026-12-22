@@ -1,6 +1,6 @@
 // 湯の時刻: 毎日この時刻に「湯が沸いています」。呼ぶのはアプリではなく、自分で決めた約束（カレンダーの予定）。
 
-import { h, saveFile, savedToast } from '../ui.js';
+import { h, shareFile, savedToast } from '../ui.js';
 import { flag, setFlag, addMoment } from '../store.js';
 import { buildDailyICS } from '../lib/ics.js';
 import { appUrl } from './daily.js';
@@ -48,8 +48,8 @@ export function yuTimeCard({ compact = false } = {}) {
           onclick: async () => {
             const [hh, mm] = (timeInput.value || '21:30').split(':').map(Number);
             const ics = buildDailyICS({ hour: hh, minute: mm, appUrl: shareBase(!!window.__MA_PREVIEW, appUrl()) });
-            const r = await saveFile('yu-jikoku.ics', ics);
-            if (r === 'saved') {
+            const r = await shareFile(ics, 'yu-jikoku.ics', 'text/calendar', '湯の時刻');
+            if (r === 'saved' || r === 'shared') {
               setFlag('yuTime');
               addMoment('practice', { label: '湯の時刻を決めた' });
             }
