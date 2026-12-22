@@ -12,7 +12,7 @@ const out = resolve(process.argv[2] || `${ROOT}/dist/preview.html`);
 const html = await readFile(`${ROOT}/app/index.html`, 'utf8');
 const body = html.split('<!-- app:start -->')[1].split('<!-- app:end -->')[0].trim();
 const css = await readFile(`${ROOT}/app/styles.css`, 'utf8');
-const fonts = (html.match(/<link rel="stylesheet" href="(https:\/\/fonts\.googleapis\.com[^"]+)">/) || [])[1];
+const fonts = (html.match(/<meta name="yu-fonts" content="(https:\/\/fonts\.googleapis\.com[^"]+)">/) || [])[1];
 
 // esbuild で ES モジュールを1本にまとめる（開発時のみ使う。版は固定）
 const js = execFileSync('npx', ['--yes', 'esbuild@0.24.2', `${ROOT}/app/js/main.js`, '--bundle', '--format=iife', '--minify', '--target=es2020'], {

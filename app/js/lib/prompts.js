@@ -239,6 +239,21 @@ export function parseTitled(text) {
   return { title: title || '無題', body, summary };
 }
 
+/** 貼り付けられた歌の返事から、歌詞の行だけを取り出す（コード進行や曲調の説明は除く）。 */
+export function parseLyrics(body) {
+  const clean = (l) => l.replace(/^[\s#*>・-]+|[\s*]+$/g, '').trim();
+  const isHead = (l) => /^\s*(#+\s|\*\*|【|■|◆|●)/.test(l) || /^(歌詞|コード|曲調|音楽|雰囲気|スタイル)[^。]{0,14}[:：]?\s*$/.test(clean(l));
+  const lines = String(body || '').split('\n');
+  const start = lines.findIndex((l) => isHead(l) && /歌詞/.test(l));
+  const out = [];
+  for (const l of lines.slice(start + 1)) {
+    if (isHead(l) && /コード|和音|曲調|音楽|雰囲気|スタイル|説明|あらすじ/.test(l)) break;
+    if (isHead(l) || !clean(l) || /^-{3,}$/.test(l.trim())) continue;
+    out.push(clean(l).slice(0, 80));
+  }
+  return out.slice(0, 40);
+}
+
 /** 文章の中から最初の JSON オブジェクトを取り出す（形式を守らない返事のために）。 */
 export function extractJSON(text) {
   if (text && typeof text === 'object') return text;

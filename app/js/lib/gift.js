@@ -44,7 +44,11 @@ export function decodeGift(code) {
   }
 }
 
-/** 贈るリンク。base はアプリの URL（# より前）。 */
+/**
+ * 贈るリンク。base はアプリの URL（# より前）。
+ * openExternalBrowser=1 は LINE の決まり。LINE の中の小さなブラウザではなく、いつものブラウザで開いてもらう
+ * （中のブラウザで受け取ると、湯の花がそこに閉じこめられて、あとで見つからなくなる）。
+ */
 export function giftUrl(base, seed) {
-  return `${String(base).split('#')[0]}#gift-${encodeGift(seed)}`;
+  return `${String(base).split(/[?#]/)[0]}?openExternalBrowser=1#gift-${encodeGift(seed)}`;
 }

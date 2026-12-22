@@ -21,5 +21,12 @@ export const PUBLIC_URL = 'https://shsh22222.github.io/261104_3/';
 
 /** 人に渡す宿の URL。試用版（アーティファクト）の中の URL は、ほかの人には開けない。 */
 export function shareBase(preview, current) {
-  return preview ? PUBLIC_URL : String(current).split('#')[0];
+  return preview ? PUBLIC_URL : String(current).split(/[?#]/)[0];
+}
+
+/** ほかのアプリの中の小さなブラウザで開いているか。ここに置いた湯の花は、いつものブラウザからは見えない。 */
+export function inAppBrowser(ua = '') {
+  const m = /\b(Line)\/|(Instagram)|(FBAN|FBAV)|(Twitter)|(TikTok|musical_ly|BytedanceWebview)/i.exec(ua);
+  if (!m) return null;
+  return m[1] ? 'LINE' : m[2] ? 'Instagram' : m[3] ? 'Facebook' : m[4] ? 'X' : 'TikTok';
 }

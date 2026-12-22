@@ -1,7 +1,7 @@
 // オフラインでも開けるように、アプリ本体をキャッシュする。
 // ファイルを追加・変更したら VERSION を上げる（tests/unit/sw.test.mjs が一覧の漏れを検出する）。
 // vendor/（公式 SDK）は、API キーを置いた人だけが使うので、最初に読んだときにキャッシュする。
-const VERSION = 'yu-v3';
+const VERSION = 'yu-v4';
 const FONT_CACHE = 'ma-fonts';
 
 const ASSETS = [
@@ -70,10 +70,20 @@ const ASSETS = [
   './js/lib/today.js',
   './js/views/gift.js',
   './js/views/yutime.js',
+  './js/craft.js',
+  './js/scene.js',
+  './js/lib/backup.js',
+  './js/lib/scenery.js',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' … ブラウザが手元に持っている古いファイルを、新しい版の棚に入れてしまわないように
+  event.waitUntil(
+    caches
+      .open(VERSION)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -109,9 +119,10 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  // 画面遷移は index.html を返す（オフラインでも開ける）
+  // 画面遷移は、手元の index.html をすぐ返す（電波が弱くても待たせない。中身の js と版もそろう）。
+  // 新しい版は、裏でこの sw.js が入れかわったときに、まるごと届く。
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match('./index.html')));
+    event.respondWith(caches.match('./index.html').then((hit) => hit || fetch(req)));
     return;
   }
 

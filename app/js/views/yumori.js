@@ -3,12 +3,13 @@
 
 import { h, header, ICONS, toast, chip, copyText } from '../ui.js';
 import { go } from '../nav.js';
-import { get, settings, addWork, updateWork } from '../store.js';
+import { get, settings } from '../store.js';
 import { bell } from '../audio.js';
-import { resolveAIMode, aiMode, craftText, craftJSON, MODELS, DEFAULT_MODEL } from '../ai.js';
-import { FORMS, TONES, LENGTHS, buildStoryPrompt, buildSongPrompt, handoffText, claudeUrl, parseTitled } from '../lib/prompts.js';
+import { resolveAIMode, aiMode, MODELS, DEFAULT_MODEL } from '../ai.js';
+import { craftJob, onCraft, startCraft, cancelCraft, clearCraft, placeWork, placeText } from '../craft.js';
+import { FORMS, TONES, LENGTHS, buildStoryPrompt, buildSongPrompt, handoffText, claudeUrl, parseTitled, parseLyrics, extractJSON } from '../lib/prompts.js';
 import { normalizeScore, seedTune } from '../lib/compose.js';
-import { serials, sourceOf } from '../lib/works.js';
+import { serials } from '../lib/works.js';
 import { bathFor } from '../lib/baths.js';
 import { selection } from '../selection.js';
 import { seedMeta } from './spring.js';
@@ -31,9 +32,9 @@ export function yumoriView(root) {
   const sers = serials(get().works);
   let form = intent.form === 'serial' && sers.length ? 'serial' : 'story';
   let serialId = intent.serialId && sers.some((x) => x.id === intent.serialId) ? intent.serialId : sers[0]?.id;
-  let tone = 'gentle';
-  let length = 'normal';
-  let controller = null;
+  if (['poem', 'song'].includes(intent.form)) form = intent.form;
+  let tone = TONES.some((t) => t.id === intent.tone) ? intent.tone : 'gentle';
+  let length = LENGTHS[intent.length] ? intent.length : 'normal';
 
   root.append(header('湯守に頼む', '湯の花を、作品に仕立てます。湯守は話しかけません。頼んで、受け取るだけ。', h('button', { class: 'icon-btn', 'aria-label': '湯上がり処へ', onclick: () => go('lounge'), svg: ICONS.close })));
   const page = h('div', { class: 'page yumori' });
@@ -96,8 +97,11 @@ export function yumoriView(root) {
   const serialPick = h('div', { class: 'serial-pick' });
   const toneChips = h('div', { class: 'chips' });
   const lengthRow = h('div', { class: 'yumori-row' });
+  // 湯加減と長さは、おまかせでいい。変えたい人だけが開く
+  const fineSum = h('summary', null);
+  const fineTune = h('details', { class: 'send-box', id: 'ym-fine' }, fineSum, h('div', { class: 'yumori-row' }, h('p', { class: 'eyebrow' }, '湯加減'), toneChips), lengthRow);
   const preview = h('pre', { class: 'send-preview' });
-  const previewBox = h('details', { class: 'send-box' }, h('summary', null, '湯守に渡すもの（送られる文面）を見る'), preview);
+  const previewBox = h('details', { class: 'send-box', id: 'ym-preview' }, h('summary', null, '湯守に渡すもの（送られる文面）を見る'), preview);
   const aiLine = h('p', { class: 'ai-line' });
   const actions = h('div', { class: 'yumori-actions' });
   const work = h('div', { class: 'yumori-work' });
@@ -136,6 +140,7 @@ export function yumoriView(root) {
         }),
       ),
     );
+    fineSum.textContent = `湯加減: ${[TONES.find((t) => t.id === tone)?.label, form !== 'song' ? LENGTHS[length].label : null].filter(Boolean).join('・')}`;
     lengthRow.replaceChildren();
     if (form !== 'song') {
       lengthRow.append(
@@ -176,64 +181,57 @@ export function yumoriView(root) {
     if (mode === 'none') actions.append(h('button', { class: 'row-link', onclick: () => go('prefs') }, '帳場で API キーを置く', h('span', { svg: ICONS.arrow })));
   }
 
-  function save(fields) {
-    const w = addWork({ seeds: ids, source: sourceOf(seeds), tone, ...fields });
+  const order = () => ({ ids, form, tone, length, ...(form === 'serial' ? { serialId } : {}) });
+
+  function open(w) {
     selection.clear();
     bell('soft');
     go('work-' + w.id);
   }
 
-  function serialFields(title) {
-    if (form !== 'serial') return {};
-    const ser = sers.find((x) => x.id === serialId);
-    const root0 = ser.chapters[0];
-    if (!root0.serialId) updateWork(root0.id, { serialId: ser.id, chapter: 1, serialTitle: root0.title });
-    return { serialId: ser.id, chapter: Math.max(...ser.chapters.map((w, i) => w.chapter || i + 1)) + 1, serialTitle: ser.title || title };
+  function run() {
+    clearCraft();
+    startCraft(order(), seeds, prompt());
   }
 
-  async function run() {
-    const p = prompt();
-    controller = new AbortController();
-    const live = h('p', { class: 'yumori-live', 'aria-live': 'off' });
-    work.replaceChildren(
-      h(
-        'div',
-        { class: 'brewing' },
-        h('div', { class: 'yuge-steam', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')),
-        h('p', { class: 'brewing-title', role: 'status' }, '湯守が仕立てています…'),
-        h('p', { class: 'fine' }, '湯船に浸かって待っていても、画面を置いて待っていても。'),
-        live,
-        h('button', { class: 'btn btn-small btn-quiet', onclick: () => controller?.abort() }, 'やめる'),
-      ),
-    );
-    actions.hidden = true;
-    try {
-      if (form === 'song') {
-        const { value, via } = await craftJSON({ ...p, signal: controller.signal, effort: 'high' });
-        const score = normalizeScore(value);
-        if (!score) throw new Error('楽譜がうまく届きませんでした。もう一度どうぞ。');
-        save({ kind: 'song', title: score.title, body: score.lyrics.join('\n'), score, via });
-      } else {
-        const { text, via, truncated } = await craftText({
-          ...p,
-          signal: controller.signal,
-          effort: 'high',
-          onText: (t) => (live.textContent = t.slice(-280)),
-        });
-        const parsed = parseTitled(text);
-        save({ kind: form === 'poem' ? 'poem' : 'story', title: parsed.title, body: parsed.body + (truncated ? '\n\n（湯守の筆は、ここで止まりました）' : ''), summary: parsed.summary, via, ...serialFields(parsed.title) });
+  // 仕立ての様子。この画面を離れても仕立ては続き、戻ってくれば続きが見える
+  const live = h('p', { class: 'yumori-live', 'aria-live': 'off' });
+  const brewing = h(
+    'div',
+    { class: 'brewing' },
+    h('div', { class: 'yuge-steam', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')),
+    h('p', { class: 'brewing-title', role: 'status' }, '湯守が仕立てています…'),
+    h('p', { class: 'fine' }, 'この画面を離れても、仕立ては続きます。できたら、湯船でお知らせします。'),
+    live,
+    h('div', { class: 'exit-actions' }, h('button', { class: 'btn btn-primary', id: 'ym-wait', onclick: () => go('home') }, '湯船で待つ'), h('button', { class: 'btn btn-quiet', id: 'ym-cancel', onclick: cancelCraft }, 'やめる')),
+  );
+  function drawJob() {
+    const job = craftJob();
+    const busy = job?.status === 'busy';
+    page.classList.toggle('is-busy', busy);
+    if (busy) {
+      live.textContent = job.text.slice(-280);
+      if (!brewing.isConnected) {
+        work.replaceChildren(brewing);
+        brewing.scrollIntoView({ block: 'center' });
       }
-    } catch (e) {
-      work.replaceChildren(h('p', { class: 'error-line', role: 'alert' }, e.message || '湯守に届きませんでした。'));
-      actions.hidden = false;
-    } finally {
-      controller = null;
+      return;
     }
+    if (job?.status === 'done') {
+      clearCraft();
+      selection.clear();
+      go('work-' + job.workId);
+      return;
+    }
+    if (job?.status === 'failed') {
+      clearCraft();
+      work.replaceChildren(h('p', { class: 'error-line', role: 'alert' }, job.error));
+    } else if (brewing.isConnected) work.replaceChildren();
   }
 
   function localTune() {
     const score = mergedTune(seeds);
-    save({ kind: 'tune', title: score.title, body: '', score, via: 'local' });
+    open(placeWork(order(), seeds, { kind: 'tune', title: score.title, body: '', score, via: 'local' }));
   }
 
   function handoff() {
@@ -267,9 +265,15 @@ export function yumoriView(root) {
                 toast('仕立てあがった文章を、貼り付けてください。');
                 return;
               }
+              if (form !== 'song') {
+                open(placeText(order(), seeds, v, 'paste'));
+                return;
+              }
+              // 歌: 楽譜（JSON）ならそのまま鳴らす。ふつうの文章なら、歌詞を湯の花の旋律に載せる
+              const given = normalizeScore(extractJSON(v));
               const parsed = parseTitled(v);
-              if (form === 'song') save({ kind: 'song', title: parsed.title, body: parsed.body, score: mergedTune(seeds), via: 'paste' });
-              else save({ kind: form === 'poem' ? 'poem' : 'story', title: parsed.title, body: parsed.body, summary: parsed.summary, via: 'paste', ...serialFields(parsed.title) });
+              const score = given || { ...mergedTune(seeds), title: parsed.title, lyrics: parseLyrics(parsed.body) };
+              open(placeWork(order(), seeds, { kind: 'song', title: score.title, body: score.lyrics.join('\n'), score, via: 'paste' }));
             },
           },
           '湯上がり処に置く',
@@ -286,16 +290,13 @@ export function yumoriView(root) {
       h('h2', { class: 'group-title' }, '仕立て'),
       formChips,
       serialPick,
-      h('div', { class: 'yumori-row' }, h('p', { class: 'eyebrow' }, '湯加減'), toneChips),
-      lengthRow,
+      fineTune,
     ),
-    h('section', { class: 'group' }, aiLine, previewBox, actions, work),
+    h('section', { class: 'group yumori-ask' }, aiLine, actions, work, previewBox),
   );
   drawChoices();
   drawActions(aiMode());
-  resolveAIMode().then((m) => {
-    if (!controller) drawActions(m);
-  });
-
-  return () => controller?.abort();
+  resolveAIMode().then(drawActions);
+  drawJob();
+  return onCraft(drawJob);
 }

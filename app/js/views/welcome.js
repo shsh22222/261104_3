@@ -8,7 +8,9 @@ import { update, addSeed, addWork, addMoment } from '../store.js';
 import { bell, unlockAudio, haptic } from '../audio.js';
 import { bodyFigure, entryRegions } from './body.js';
 import { attachHold } from './presence.js';
+import { mountScene, figureLines } from '../scene.js';
 import { micButton } from '../voice.js';
+import { inAppNote } from '../install.js';
 import { playScore } from '../music.js';
 import { seedTune } from '../lib/compose.js';
 import { sourceOf } from '../lib/works.js';
@@ -27,6 +29,7 @@ export function welcomeView(root) {
   root.append(stage);
   let detach = () => {};
   let stopTune = () => {};
+  let scene = null;
   const now = new Date();
   const bath = bathFor(now);
 
@@ -35,6 +38,12 @@ export function welcomeView(root) {
     update((st) => (st.onboarded = true));
     go(to);
   };
+
+  /** 景色を敷きなおす（段が変わるたびに、水面の高さが変わるので）。 */
+  function lay(lines) {
+    scene?.destroy();
+    scene = lines ? mountScene(lines, { date: now }) : null;
+  }
 
   function noren() {
     const curtain = h(
@@ -47,9 +56,14 @@ export function welcomeView(root) {
       h('h1', { class: 'sr-only', tabindex: '-1' }, 'ゆ'),
       h('p', { class: 'welcome-lead' }, 'スマホを、温泉にする。'),
       h('div', { class: 'noren-wrap' }, curtain),
-      h('p', { class: 'fine' }, `本日は${bath.name}。のれんに触れて、くぐってください。`),
+      h('p', { class: 'fine' }, `本日は${bath.name}。のれんに触れて、どうぞ中へ。`),
+      inAppNote() || '',
       h('button', { class: 'link-btn', onclick: () => finish() }, 'とばす'),
     );
+    lay(() => {
+      const y = Math.round(curtain.getBoundingClientRect().bottom + 14);
+      return { rest: y, full: y };
+    });
     curtain.addEventListener('click', () => {
       unlockAudio();
       bell('soft');
@@ -71,9 +85,11 @@ export function welcomeView(root) {
       h('button', { class: 'link-btn', onclick: () => finish() }, 'とばす'),
     );
     stage.querySelector('h1')?.focus({ preventScroll: true });
+    lay(figureLines(fig.el));
     detach = attachHold(btn, {
       figure: fig,
       line,
+      scene,
       onTap: () => toast('指を置いたまま、待ってみてください。'),
       onRelease: (held) => {
         if (held < 3500) {
@@ -81,6 +97,7 @@ export function welcomeView(root) {
           return;
         }
         detach();
+        lay(null);
         word();
       },
     });
@@ -190,5 +207,6 @@ export function welcomeView(root) {
   return () => {
     detach();
     stopTune();
+    scene?.destroy();
   };
 }

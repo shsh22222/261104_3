@@ -25,12 +25,9 @@ const SPOTS = [
 
 let uid = 0;
 
-const SILHOUETTE = `<circle cx="100" cy="40" r="21"/>
-    <rect x="72" y="68" width="56" height="106" rx="26"/>
-    <path d="M74 80 L50 172" stroke-width="17" stroke-linecap="round"/>
-    <path d="M126 80 L150 172" stroke-width="17" stroke-linecap="round"/>
-    <path d="M89 168 L86 276" stroke-width="20" stroke-linecap="round"/>
-    <path d="M111 168 L114 276" stroke-width="20" stroke-linecap="round"/>`;
+// 人のかたち。首・肩・腰・足首へ、ひと筆でつながる輪郭（右半分を描き、左は鏡に映す）。
+const HALF = 'M99 56 L107.5 56 C107.5 65 111 68.5 121 71.5 C133 75 139 82 141.5 94 C145 112 149.5 132 155.5 151 C159 162 163.5 172 162 181 C160.5 188.5 153.5 188 150.5 181.5 C147 174 145.5 166 142 157 C136 141 131.5 126 127.5 110 C126.5 122 122.5 131 122.5 141 C122.5 153 128.5 162 128.5 178 C128.5 206 121.5 232 120.5 260 C120.2 270 123.5 277 126.5 283 C128 289 112.5 290 110.5 285 C108.5 276 108.2 262 107.4 240 C106.4 216 103.5 198 101 187 L99 187 Z';
+const SILHOUETTE = `<g class="person"><ellipse cx="100" cy="37" rx="17" ry="21"/><path d="${HALF}"/><path d="${HALF}" transform="matrix(-1 0 0 1 200 0)"/></g>`;
 
 // 湯の水面。周期100のゆるい波を、左右に流す。
 const WAVE = 'M-200 8 Q-175 0 -150 8 T-100 8 T-50 8 T0 8 T50 8 T100 8 T150 8 T200 8 T250 8 T300 8 T350 8 T400 8 V330 H-200 Z';

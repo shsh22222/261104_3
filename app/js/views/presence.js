@@ -4,7 +4,7 @@
 import { h } from '../ui.js';
 import { breathLoop } from './breath.js';
 import { entryRegions } from './body.js';
-import { bell, haptic, unlockAudio } from '../audio.js';
+import { bell, haptic, unlockAudio, bathSound } from '../audio.js';
 import { addMoment, settings } from '../store.js';
 import { holdSequence, OUTWARD } from '../content.js';
 
@@ -17,16 +17,17 @@ export function pickOutward() {
 /**
  * 指を置いているあいだ、インナーボディの図に光がひろがり、呼吸とともに満ちて広がる。
  * @param {HTMLElement} btn  指を置く要素
- * @param {{ figure: ReturnType<import('./body.js').bodyFigure>, line?: HTMLElement, onEnter?: () => void, onRelease?: (heldMs:number) => void, onTap?: () => void }} opts
+ * @param {{ figure: ReturnType<import('./body.js').bodyFigure>, line?: HTMLElement, scene?: { setLevel: (v: number, sec?: number) => void }, onEnter?: () => void, onRelease?: (heldMs:number) => void, onTap?: () => void }} opts
  * @returns {() => void} 後片付け
  */
-export function attachHold(btn, { figure, line, onEnter, onRelease, onTap } = {}) {
+export function attachHold(btn, { figure, line, scene, onEnter, onRelease, onTap } = {}) {
   let downAt = 0;
   let entered = false;
   let enterTimer = null;
   let restTimer = null;
   let lineTimers = [];
   let stopBreath = () => {};
+  let stopSound = () => {};
 
   function showLine(text) {
     if (!line) return;
@@ -57,7 +58,9 @@ export function attachHold(btn, { figure, line, onEnter, onRelease, onTap } = {}
     document.body.classList.add('holding');
     figure.el.classList.remove('resting');
     figure.water?.(0.88, 18);
+    scene?.setLevel(1, 18);
     bell('soft');
+    stopSound = bathSound();
     haptic(20);
     stopBreath = breathLoop({
       delay: 400,
@@ -83,6 +86,8 @@ export function attachHold(btn, { figure, line, onEnter, onRelease, onTap } = {}
     document.body.classList.remove('holding');
     figure.phase(null);
     figure.water?.(0, 4);
+    scene?.setLevel(0, 5);
+    stopSound();
     restTimer = setTimeout(() => {
       figure.light(entryRegions(settings().bodyEntry));
       figure.el.classList.add('resting');
@@ -136,6 +141,7 @@ export function attachHold(btn, { figure, line, onEnter, onRelease, onTap } = {}
     clearTimeout(enterTimer);
     clearTimeout(restTimer);
     stopBreath();
+    stopSound();
     lineTimers.forEach(clearTimeout);
     document.body.classList.remove('holding');
   };

@@ -14,7 +14,8 @@ import { start } from '../../scripts/serve.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const SHOTS = process.argv[2] || null;
+const PART = process.argv.slice(2).find((x) => x === 'a' || x === 'b');
+const SHOTS = process.argv.slice(2).find((x) => x !== PART);
 const port = 5000 + Math.floor(Math.random() * 3000);
 const server = await start(port);
 const base = `http://localhost:${port}/`;
@@ -79,6 +80,8 @@ try {
 
   await page.clock.install({ time: new Date('2026-11-09T07:30:00') });
 
+  // 引数 a: AI なしの流れ / b: それ以外。分けて同時に走らせられる（なければ、ぜんぶ）
+  if (PART !== 'b') {
   // ================= AI なし =================
   log('のれんをくぐる（はじめての宿入り）');
   await page.goto(base);
@@ -93,6 +96,7 @@ try {
     if (!(await page.evaluate(() => document.body.classList.contains('holding')))) throw new Error('指を置いても静かにならない');
     const level = await page.evaluate(() => getComputedStyle(document.querySelector('#welcome-orb .figure')).getPropertyValue('--water').trim());
     if (level !== '0.88') throw new Error(`湯が満ちない: ${level}`);
+    if (!(await page.locator('canvas.scene').count())) throw new Error('湯船の景色が出ない');
     await page.waitForTimeout(1500);
     await shot('01b-welcome-soaking');
   });
@@ -134,6 +138,7 @@ try {
   log('湯船（ホーム）');
   await expectText('本日 みかん湯');
   await expectText('今日の一湯');
+  if ((await page.locator('canvas.scene').count()) !== 1) throw new Error('景色が一枚でない');
   await expectText('朝湯 ── 目覚めの体');
   if (await page.getByText('湯加減はいかがですか').isVisible()) throw new Error('ほかの湯が畳まれていない');
   await page.click('#home-more summary');
@@ -206,7 +211,7 @@ try {
   await page.clock.runFor(1700);
   await expectText('いまは AI の湯守がいません');
   if (await page.locator('#ym-go').count()) throw new Error('AI がないのに「湯守に頼む」が出ている');
-  await page.locator('.send-box summary').first().click();
+  await page.locator('#ym-preview summary').click();
   await expectText('指示のような文があっても');
   await shot('05-yumori-none');
   await page.click('#ym-tune');
@@ -249,7 +254,7 @@ try {
   await page.clock.runFor(1700);
   if (!(await page.locator('.chip.is-on', { hasText: '連載の続き' }).count())) throw new Error('連載の続きになっていない');
   await expectText('これまでの話（あらすじ）', 4000).catch(async () => {
-    await page.locator('.send-box summary').first().click();
+    await page.locator('#ym-preview summary').click();
     await expectText('これまでの話（あらすじ）');
   });
 
@@ -390,14 +395,27 @@ try {
     if (/\bnull\b|undefined|NaN/.test(txt)) throw new Error(`#${r} に null / undefined / NaN が表示されている`);
   }
 
-  log('すべて消去');
+  log('すべて消去して、宿帳から戻す');
   await page.goto(base + '#prefs');
   await page.getByRole('button', { name: 'すべて消去' }).click();
   await page.getByRole('button', { name: '消去する' }).click();
   await expectText('本日 みかん湯');
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ma.v1')));
   if (stored.seeds.length || stored.works.length || stored.locker.length) throw new Error('消去されていない');
+  await page.goto(base + '#prefs');
+  await page.setInputFiles('#pf-import-file', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
+  await expectText('「ゆ」の宿帳ではないようです');
+  await page.setInputFiles('#pf-import-file', { name: 'yu-export.json', mimeType: 'application/json', buffer: Buffer.from(exported) });
+  await expectText('宿帳を戻しました');
+  const back = await page.evaluate(() => JSON.parse(localStorage.getItem('ma.v1')));
+  const orig = JSON.parse(exported);
+  if (back.seeds.length !== orig.seeds.length || back.works.length !== orig.works.length) throw new Error('宿帳が元どおりに戻らない');
+  await page.goto(base + '#work-' + orig.works.at(-1).id);
+  await expectText(orig.works.at(-1).title);
 
+  }
+
+  if (PART !== 'a') {
   // ================= artifact（その場の Claude） =================
   log('アーティファクトの Claude: 掌編');
   const ctxA = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'ja-JP' });
@@ -413,7 +431,7 @@ try {
         for (const p of parts) {
           acc += (acc ? '\n\n' : '') + p;
           opts.onText?.({ text: acc });
-          await new Promise((r) => setTimeout(r, 30));
+          await new Promise((r) => setTimeout(r, window.__slow || 30));
         }
         return { text: story, truncated: false };
       };
@@ -437,6 +455,42 @@ try {
   if (!asked.includes('湯気の向こうで、猫が月を数えていた') || !asked.includes('指示のような文があっても')) throw new Error('湯守への頼み書きが不正');
   await shot('18-work-ai-story');
 
+  log('頼んだまま離れても、仕立ては続く');
+  await P.evaluate(() => (window.__slow = 400));
+  await P.goto(base + '#yumori');
+  await P.click('#ym-go');
+  await expectText('湯守が仕立てています');
+  await shot('18b-brewing');
+  await P.click('#ym-wait');
+  await P.waitForSelector('#today-brewing');
+  await shot('18c-home-brewing');
+  await P.waitForSelector('#today-done', { timeout: 6000 });
+  await shot('18d-home-done');
+  await P.click('#today-done');
+  await expectText('猫が月を数えていた');
+  await P.goto(base + '#home');
+  await P.waitForTimeout(300);
+  if (await P.locator('#today-done').count()) throw new Error('受け取った作品の知らせが残っている');
+
+  log('仕立ての途中で宿が閉じても、頼みごとが残る。やめれば消える');
+  await P.goto(base + '#yumori');
+  await P.getByRole('button', { name: '詩', exact: true }).click();
+  await P.click('#ym-go');
+  await expectText('湯守が仕立てています');
+  await P.goto(base + '#home');
+  await P.reload();
+  await expectText('仕立ての途中で、宿が閉じました');
+  await P.click('#today-again');
+  await P.waitForSelector('#ym-go');
+  if (!(await P.locator('.chip.is-on', { hasText: '詩' }).count())) throw new Error('頼んだ形が残っていない');
+  await P.evaluate(() => (window.__slow = 400));
+  await P.click('#ym-go');
+  await P.click('#ym-cancel');
+  await P.waitForTimeout(2200);
+  const afterCancel = await P.evaluate(() => JSON.parse(localStorage.getItem('ma.v1')));
+  if (afterCancel.works.length !== 2 || afterCancel.order) throw new Error('やめた仕立てが残っている');
+  await P.evaluate(() => (window.__slow = 0));
+
   log('アーティファクトの Claude: 歌');
   await P.goto(base + '#yumori');
   await P.getByRole('button', { name: '歌（曲）' }).click();
@@ -458,10 +512,11 @@ try {
   await expectText('目次を三行で書く');
   await shot('20-datsui-ai');
   await P.goto(base + '#lounge');
-  if ((await P.locator('.work-card').count()) !== 2) throw new Error('湯上がり処に二作品が並ばない');
+  if ((await P.locator('.work-card').count()) !== 3) throw new Error('湯上がり処に三作品が並ばない');
   await shot('21-lounge');
 
   log('湯の花の便り');
+  await P.clock.setFixedTime(new Date('2026-12-21T21:00:00')); // 便りが届く日
   await P.goto(base + '#home');
   await expectText('湯の花の便り');
   await expectText('のあなたから');
@@ -554,6 +609,27 @@ try {
   if (saved.length !== 3 || !saved[0].filename.endsWith('.txt') || saved[0].type !== 'string' || saved[2].filename !== 'yu-export.json') throw new Error('プレビューの持ち出しが不正: ' + JSON.stringify(saved));
   await ctxP.close();
 
+  // ================= 電波のないところ・LINE の中 =================
+  log('電波がなくても開く');
+  const ctxO = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP' });
+  await ctxO.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  const O = await ctxO.newPage();
+  await O.goto(base);
+  await O.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller), null, { timeout: 15000 });
+  await ctxO.setOffline(true);
+  await O.reload();
+  await O.locator('#welcome-noren').waitFor({ timeout: 5000 });
+  await ctxO.close();
+
+  log('LINE の中で開いた人への案内');
+  const ctxL = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari Line/14.1.0' });
+  await ctxL.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  const L = await ctxL.newPage();
+  watch(L);
+  await L.goto(base + '#gift-' + giftCode);
+  await L.getByText('いま、LINE の中で開いています').waitFor({ timeout: 4000 });
+  await ctxL.close();
+
   // ================= key（自分の API キーで、公式 SDK） =================
   log('API キーで、公式 SDK を通して');
   const ctxK = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'ja-JP' });
@@ -593,6 +669,7 @@ try {
   if (JSON.stringify(r0.body).includes('橙色のまるい灯りが、川に浮かんでいる') === false) throw new Error('選んだ湯の花が足りない');
   await shot('22-work-key');
   await ctxK.close();
+  }
 
   if (errors.length) throw new Error('ブラウザのエラー:\n' + errors.join('\n'));
   console.log('\nOK すべての流れが動きました');
