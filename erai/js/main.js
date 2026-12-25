@@ -258,7 +258,10 @@ async function paperShow(m, { fresh = false, id = ++run, word = '' } = {}) {
   img.alt = `号外。見出しは「${m.art.head}」。記事は下の「記事を文字で読む」にあります`;
   const total = store.data().members.length;
   $('joined').textContent = word || (fresh ? `「${m.deed}」の阿呆が、連に入りました。\n${total}人目！` : `${dateLine(m.at)}の快挙`);
-  $('paperMsg').textContent = store.canSave ? '' : 'この端末にはしまえないので、残したい号外は保存してください。';
+  // claude.ai の中では、保存の機能が渡されたときだけ保存できる
+  const canFile = !globalThis.claude || Boolean(downloads);
+  $('saveBtn').hidden = !canFile;
+  $('paperMsg').textContent = !canFile ? '残したい号外は、スクリーンショットでどうぞ。' : store.canSave ? '' : 'この端末にはしまえないので、残したい号外は保存してください。';
   $('dropBtn').hidden = fresh;
   $('dropBtn').textContent = 'この号外を捨てる';
   const box = $('paperText');
@@ -305,7 +308,7 @@ async function savePaper() {
     }
     $('paperMsg').textContent = '刷りたてを渡しました。';
   } catch {
-    $('paperMsg').textContent = '保存できませんでした。画像の長押しでも保存できます。';
+    $('paperMsg').textContent = '保存できませんでした。スクリーンショットでも残せます。';
   }
 }
 

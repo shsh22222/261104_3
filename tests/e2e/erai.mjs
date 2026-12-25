@@ -147,6 +147,7 @@ const cases = {
       await p.tap('#news .skip');
       await p.waitForSelector('#paper:not([hidden])');
       assert.match(await p.textContent('#paperText'), re);
+      assert.equal(await p.isVisible('#saveBtn'), false, '保存できない場所では、保存ボタンを出さない');
       if (i === 0) await p.tap('#again');
     }
     assert.match(await p.evaluate(() => window.asked[0]), /<deed>起きた<\/deed>/);

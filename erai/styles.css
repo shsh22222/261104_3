@@ -61,7 +61,7 @@ input::placeholder{color:#5b6494;opacity:1}
 .skip{position:absolute;right:16px;bottom:calc(16px + var(--safe-b));min-height:44px;padding:0 18px;border:2px solid rgba(255,255,255,.75);border-radius:22px;background:rgba(20,32,92,.82);color:#fff;font-weight:700;font-size:14px}
 .flash{position:absolute;left:0;right:0;top:calc(52px + var(--safe-t));background:var(--red);color:#fff;border-block:5px solid var(--ink);display:flex;align-items:stretch;pointer-events:none}
 .flash b{flex:none;display:grid;place-items:center;background:var(--ink);font:400 24px/1.1 var(--disp);width:3.1em;padding:0 8px}
-.flash h2{font-size:clamp(20px,5.8vw,34px);padding:16px 18px;min-height:3.9em;display:flex;align-items:center;overflow-wrap:anywhere}
+.flash h2{font-size:clamp(20px,5.8vw,34px);padding:16px 18px;min-height:3.4em;display:flex;align-items:center;overflow-wrap:anywhere}
 .talk{position:absolute;left:max(16px,calc(50vw - 300px));right:max(16px,calc(50vw - 300px));top:59%;background:#fff;border:4px solid var(--ink);border-radius:20px;padding:14px 20px 18px;pointer-events:none;visibility:hidden}
 .talk.on{visibility:visible;animation:pop .25s}
 .talk b{color:#b3230f;font-size:16px}

@@ -308,7 +308,7 @@ export class News {
     g.restore();
     const u = Math.min(1, this.t / 0.28);
     const pop = calm.matches ? 1 : 1 + Math.sin(u * Math.PI) * 0.12;
-    const s = Math.min(w * 0.62, h * 0.34) * pop;
+    const s = Math.min(w * 0.62, h * 0.31) * pop;
     const y = h * 0.54;
     if (this.who === 'prop') {
       drawTalkingProp(g, this.prop, w / 2, y - s * 0.42, s * 0.95, beat);
