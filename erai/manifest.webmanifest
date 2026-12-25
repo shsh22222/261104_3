@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "えらいこっちゃ",
+  "short_name": "えらいこっちゃ",
+  "description": "水を飲んだ。それだけで国じゅうが踊り、胴上げで宇宙へ飛び、号外が出る。最高に前向きになれるアホなアプリ。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffd21f",
+  "theme_color": "#ffd21f",
+  "categories": ["entertainment", "games", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

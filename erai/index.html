@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>えらいこっちゃ</title>
+<meta name="claude:search" content="ちいさな「やった」を国じゅうで祝う、アホで前向きなスマホ用アプリ・ゲーム。今日したことを打ちこむと、速報が流れ、タイミングよく押す胴上げで宇宙まで飛ばされ、縦書きの新聞号外が刷られ、踊る阿呆が一人ずつ連に増える。黄色い空に提灯の、阿波おどりふうの明るい祭りの絵。褒めるアプリ、自己肯定、リズム・タップゲーム、号外メーカー。">
+<meta name="description" content="水を飲んだ。それだけで国じゅうが踊り、胴上げで宇宙へ飛び、号外が出る。最高に前向きになれるアホなアプリ。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd21f">
+<meta name="apple-mobile-web-app-title" content="えらいこっちゃ">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<main>
+  <!-- はじめの一枚 -->
+  <section id="gate" class="scr" hidden>
+    <div class="space"></div>
+    <div class="sheet">
+      <h1 tabindex="-1">水を飲んだ。<br>それだけで、祭りです。</h1>
+      <p>今日やったことを、ひとつ教えてください。どんなに小さくても、国じゅうで祝います。失敗も、なにもしなかったことも。</p>
+      <div class="duo">
+        <button id="gateOn" class="go"><b>踊る阿呆</b><small>音を出す</small></button>
+        <button id="gateOff" class="go alt"><b>見る阿呆</b><small>音は出さない</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- まつり -->
+  <section id="home" class="scr" hidden>
+    <h1 class="sr" tabindex="-1">えらいこっちゃ</h1>
+    <button id="patPad" class="space" aria-label="連のみんなをつつく"></button>
+    <div id="bubble" class="bubble" role="status" hidden></div>
+    <div class="sheet">
+      <div class="top">
+        <p id="hello" class="hello"></p>
+        <button id="soundBtn" class="ic" aria-pressed="false" aria-label="音"></button>
+        <button id="bookBtn" class="ic" aria-label="号外帳を開く"><svg viewBox="0 0 24 24"><path d="M4 4h13v16H6a2 2 0 0 1-2-2zM17 8h3v10a2 2 0 0 1-2 2M7 8h7M7 12h7M7 16h4"/></svg></button>
+      </div>
+      <form id="form" autocomplete="off">
+        <div class="line">
+          <label for="name" class="sr">だれが</label>
+          <input id="name" name="who" maxlength="10" placeholder="なまえ" enterkeyhint="next">
+          <span>が</span>
+        </div>
+        <label for="deed" class="sr">今日したこと</label>
+        <input id="deed" name="deed" maxlength="24" placeholder="今日、なにした？" enterkeyhint="go">
+        <div id="chips" class="chips"></div>
+        <button id="go" class="go"><b>えらいこっちゃ！</b></button>
+        <button type="button" id="lazy" class="lazy">なんもしてへん</button>
+        <p id="aiRow" class="ai" hidden><button type="button" id="aiBtn" class="tgl" aria-pressed="false">Claude記者</button><span id="aiSay"></span></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- 速報 -->
+  <section id="news" class="scr" hidden>
+    <button id="newsPad" class="pad" aria-label="つぎへ"></button>
+    <div class="flash"><b>速報</b><h2 id="newsText" tabindex="-1" aria-live="assertive"></h2></div>
+    <div id="talk" class="talk" aria-live="polite"><b></b><p></p></div>
+    <button class="skip">号外まで飛ばす</button>
+  </section>
+
+  <!-- 胴上げ -->
+  <section id="toss" class="scr" hidden>
+    <button id="tossPad" class="pad" aria-label="わっしょい（押すと胴上げ）"></button>
+    <div class="hud"><h2 id="alt" tabindex="-1">0m</h2><p id="count">胴上げ</p></div>
+    <p id="hint" class="hint"></p>
+    <button class="skip">号外まで飛ばす</button>
+  </section>
+
+  <!-- 号外 -->
+  <section id="paper" class="scr scroll" hidden>
+    <h2 class="sr" tabindex="-1" id="paperTitle">号外</h2>
+    <div class="sheetpaper"><img id="paperImg" alt=""></div>
+    <div class="after">
+      <p id="joined" class="joined"></p>
+      <button id="again" class="go"><b>祭りに戻る</b></button>
+      <div class="duo">
+        <button id="saveBtn" class="sub">号外を保存</button>
+        <button id="shareBtn" class="sub" hidden>だれかに見せる</button>
+        <button id="retoss" class="sub">もう一回、胴上げ</button>
+        <button id="dropBtn" class="sub" hidden>この号外を捨てる</button>
+      </div>
+      <p id="paperMsg" class="msg" role="status"></p>
+      <details><summary>記事を文字で読む</summary><div id="paperText"></div></details>
+    </div>
+  </section>
+
+  <!-- 号外帳 -->
+  <section id="book" class="scr scroll" hidden>
+    <header><h2 tabindex="-1">号外帳</h2><button class="ic back" aria-label="祭りに戻る"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <p id="bookSum" class="sum"></p>
+    <ol id="bookList"></ol>
+    <p class="fine">連の名簿と号外は、この端末の中だけにあります。続けた日数は数えていません。休んでも、だれも減りません。</p>
+    <p class="fine"><button id="wipe" class="text">ぜんぶ忘れる</button></p>
+  </section>
+
+  <!-- 太鼓を止めた夜 -->
+  <section id="quiet" class="scr" hidden>
+    <div class="space"></div>
+    <div class="night">
+      <h2 id="quietTitle" tabindex="-1"></h2>
+      <div id="quietText"></div>
+      <div id="quietHelp" hidden>
+        <p><b>よりそいホットライン</b><br><a href="tel:0120279338">0120-279-338</a><br>24時間・無料。岩手・宮城・福島からは <a href="tel:0120279226">0120-279-226</a></p>
+        <p><a href="https://www.mhlw.go.jp/mamorouyokokoro/" rel="noopener">まもろうよ こころ（厚生労働省）</a><br>電話のほか、チャットやSNSで話せる窓口</p>
+        <p>いま危ないときは、119 か 110 へ。</p>
+      </div>
+      <button id="quietBack" class="sub">戻る</button>
+    </div>
+  </section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -8,6 +8,8 @@
     "start": "node scripts/serve.mjs",
     "test": "node --test tests/unit/*.test.mjs",
     "e2e": "node tests/e2e/smoke.mjs",
+    "erai": "node scripts/serve.mjs 5174 erai",
+    "e2e:erai": "node tests/e2e/erai.mjs",
     "icons": "python3 scripts/make-icons.py",
     "build:preview": "node scripts/build-preview.mjs",
     "vendor:sdk": "node scripts/vendor-sdk.mjs"
